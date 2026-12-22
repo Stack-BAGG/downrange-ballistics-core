@@ -1,0 +1,41 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://github.com/Stack-BAGG/downrange-ballistics-core/schemas/ammo.schema.json",
+  "title": "Down Range Ammunition Profile",
+  "type": "object",
+  "required": [
+    "id",
+    "name",
+    "caliber",
+    "provenance",
+    "drag_model",
+    "bc_imperial",
+    "bullet_weight_gr",
+    "bullet_diameter_in",
+    "muzzle_velocity_fps",
+    "test_barrel_in",
+    "pellet_count"
+  ],
+  "properties": {
+    "id": { "type": "string", "pattern": "^[a-z0-9-]+$" },
+    "name": { "type": "string", "minLength": 2 },
+    "short_name": { "type": "string" },
+    "caliber": { "type": "string", "minLength": 2 },
+    "reference_product": { "type": "string" },
+    "provenance": { "type": "string", "enum": ["nominal_estimate", "measured_range_test"] },
+    "drag_model": { "type": "string", "enum": ["G1", "G7", "GS"] },
+    "bc_imperial": { "type": "number", "exclusiveMinimum": 0, "maximum": 2.0 },
+    "bullet_weight_gr": { "type": "number", "exclusiveMinimum": 0 },
+    "bullet_diameter_in": { "type": "number", "exclusiveMinimum": 0 },
+    "muzzle_velocity_fps": { "type": "number", "exclusiveMinimum": 0 },
+    "mv_sd_fps": { "type": "number", "minimum": 0 },
+    "test_barrel_in": { "type": "number", "exclusiveMinimum": 0 },
+    "velocity_per_inch_fps": { "type": "number", "minimum": 0 },
+    "powder_charge_gr": { "type": "number", "minimum": 0 },
+    "gas_velocity_mps": { "type": "number", "exclusiveMinimum": 0 },
+    "pellet_count": { "type": "integer", "minimum": 1 },
+    "ammo_dispersion_moa": { "type": "number", "minimum": 0 },
+    "base_pattern_moa": { "type": "number", "minimum": 0 },
+    "notes": { "type": "string" }
+  }
+}

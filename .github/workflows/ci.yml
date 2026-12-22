@@ -1,0 +1,28 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+jobs:
+  build-and-test:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Configure and build C++17 core + C11 ABI
+        run: |
+          cmake -S . -B build -DCMAKE_BUILD_TYPE=Release
+          cmake --build build
+
+      - name: Run CTest (C++17 + strict C11 ABI)
+        run: ctest --test-dir build --output-on-failure
+
+      - name: Validate JSON schemas, catalog cross-refs & compute_stats
+        run: python3 tests/validate_data.py
+
+      - name: Verify golden trajectory vectors are up to date
+        run: |
+          ./build/downrange_gen_vectors > /tmp/generated_vectors.json
+          diff -u vectors/golden-trajectories.json /tmp/generated_vectors.json

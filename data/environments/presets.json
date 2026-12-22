@@ -1,0 +1,37 @@
+{
+  "schema_version": "0.1.0",
+  "environments": [
+    {
+      "id": "icao-sea-level",
+      "name": "ICAO Standard Sea Level (0 ft, 15 C, calm)",
+      "elevation_ft": 0,
+      "temperature_c": 15,
+      "pressure_pa_override": null,
+      "wind_mps": [0.0, 0.0, 0.0]
+    },
+    {
+      "id": "denver-summer",
+      "name": "High & Hot (5,000 ft, 30 C, calm)",
+      "elevation_ft": 5000,
+      "temperature_c": 30,
+      "pressure_pa_override": null,
+      "wind_mps": [0.0, 0.0, 0.0]
+    },
+    {
+      "id": "arctic-cold",
+      "name": "Cold & Dense (0 ft, -10 C, calm)",
+      "elevation_ft": 0,
+      "temperature_c": -10,
+      "pressure_pa_override": null,
+      "wind_mps": [0.0, 0.0, 0.0]
+    },
+    {
+      "id": "sea-level-crosswind-15mph",
+      "name": "Sea Level with 15 mph Crosswind (+Z)",
+      "elevation_ft": 0,
+      "temperature_c": 15,
+      "pressure_pa_override": null,
+      "wind_mps": [0.0, 0.0, 6.7056]
+    }
+  ]
+}

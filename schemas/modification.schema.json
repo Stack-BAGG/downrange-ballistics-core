@@ -1,0 +1,28 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://github.com/Stack-BAGG/downrange-ballistics-core/schemas/modification.schema.json",
+  "title": "Down Range Physical Firearm Modification",
+  "type": "object",
+  "required": ["id", "name", "slot", "provenance", "compatible_categories"],
+  "properties": {
+    "id": { "type": "string", "pattern": "^[a-z0-9-]+$" },
+    "name": { "type": "string", "minLength": 2 },
+    "slot": { "type": "string", "enum": ["barrel", "muzzle", "optic", "choke", "chassis"] },
+    "provenance": { "type": "string", "enum": ["nominal_estimate", "measured_range_test"] },
+    "compatible_categories": {
+      "type": "array",
+      "minItems": 1,
+      "items": { "type": "string", "enum": ["pistol", "rifle", "shotgun"] }
+    },
+    "delta_mass_kg": { "type": "number" },
+    "override_barrel_length_in": { "type": ["number", "null"], "exclusiveMinimum": 0 },
+    "override_twist_rate_in": { "type": ["number", "null"], "minimum": 0 },
+    "override_sight_height_in": { "type": ["number", "null"], "minimum": 0 },
+    "muzzle_velocity_delta_fps": { "type": "number" },
+    "gas_recoil_multiplier": { "type": "number", "minimum": 0.1, "maximum": 1.5 },
+    "dispersion_multiplier": { "type": "number", "minimum": 0.25, "maximum": 3.0 },
+    "pattern_spread_multiplier": { "type": "number", "minimum": 0.25, "maximum": 3.0 },
+    "audio_tag": { "type": "string", "enum": ["standard", "suppressed", "braked"] },
+    "notes": { "type": "string" }
+  }
+}
