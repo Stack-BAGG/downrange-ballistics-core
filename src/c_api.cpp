@@ -231,6 +231,7 @@ dr_impact_result dr_evaluate_impact(
             surface->ricochet_max_grazing_deg,
             surface->ricochet_speed_retention,
             surface->exit_scatter_deg,
+            surface->drag_j_per_cm2_mps2,
         };
     }
     const downrange::ImpactResult r = downrange::evaluate_impact(to_cpp(state), to_cpp(shot), to_cpp(surface_normal), surf, seed);

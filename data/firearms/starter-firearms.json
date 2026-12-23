@@ -1,6 +1,6 @@
 {
   "schema_version": "0.1.0",
-  "description": "11 starter firearm physics profiles (nominal estimates for mechanical precision, sight height, mass, and barrel specs).",
+  "description": "11 starter firearm physics profiles (nominal estimates; base_dispersion_moa is 1-axis angular sigma in MOA where expected 5-shot Extreme Spread ~ 3.06 * sigma_eff).",
   "firearms": [
     {
       "id": "pistol-fullsize-9mm",
@@ -16,7 +16,7 @@
       "sight_height_in": 0.65,
       "cyclic_rate_rpm": 300,
       "magazine_capacity": 17,
-      "base_dispersion_moa": 2.0,
+      "base_dispersion_moa": 0.85,
       "notes": "Nominal striker-fired full-size 9mm profile (similar to Glock 17)."
     },
     {
@@ -33,7 +33,7 @@
       "sight_height_in": 0.65,
       "cyclic_rate_rpm": 300,
       "magazine_capacity": 15,
-      "base_dispersion_moa": 2.1,
+      "base_dispersion_moa": 0.95,
       "notes": "Nominal compact 9mm profile (similar to Glock 19)."
     },
     {
@@ -50,7 +50,7 @@
       "sight_height_in": 0.65,
       "cyclic_rate_rpm": 300,
       "magazine_capacity": 10,
-      "base_dispersion_moa": 2.5,
+      "base_dispersion_moa": 1.15,
       "notes": "Nominal micro-compact 9mm profile (similar to SIG Sauer P365)."
     },
     {
@@ -67,7 +67,7 @@
       "sight_height_in": 0.7,
       "cyclic_rate_rpm": 280,
       "magazine_capacity": 8,
-      "base_dispersion_moa": 1.8,
+      "base_dispersion_moa": 0.8,
       "notes": "Nominal steel-frame 5-inch .45 ACP single-action profile."
     },
     {
@@ -84,7 +84,7 @@
       "sight_height_in": 0.75,
       "cyclic_rate_rpm": 150,
       "magazine_capacity": 6,
-      "base_dispersion_moa": 1.7,
+      "base_dispersion_moa": 0.78,
       "notes": "Nominal 4.25-inch steel revolver profile (similar to Colt Python)."
     },
     {
@@ -101,7 +101,7 @@
       "sight_height_in": 2.6,
       "cyclic_rate_rpm": 450,
       "magazine_capacity": 30,
-      "base_dispersion_moa": 1.4,
+      "base_dispersion_moa": 0.48,
       "notes": "Nominal 16-inch direct-impingement AR-pattern carbine profile."
     },
     {
@@ -118,7 +118,7 @@
       "sight_height_in": 1.5,
       "cyclic_rate_rpm": 350,
       "magazine_capacity": 10,
-      "base_dispersion_moa": 1.4,
+      "base_dispersion_moa": 0.52,
       "notes": "Nominal 18.5-inch .22 LR carbine profile (similar to Ruger 10/22)."
     },
     {
@@ -135,7 +135,7 @@
       "sight_height_in": 1.75,
       "cyclic_rate_rpm": 30,
       "magazine_capacity": 4,
-      "base_dispersion_moa": 0.9,
+      "base_dispersion_moa": 0.32,
       "notes": "Nominal factory bolt-action .308 profile (similar to Ruger American)."
     },
     {
@@ -152,7 +152,7 @@
       "sight_height_in": 1.8,
       "cyclic_rate_rpm": 30,
       "magazine_capacity": 5,
-      "base_dispersion_moa": 0.65,
+      "base_dispersion_moa": 0.22,
       "notes": "Nominal factory 6.5 Creedmoor bolt-action profile."
     },
     {
@@ -169,7 +169,7 @@
       "sight_height_in": 1.7,
       "cyclic_rate_rpm": 400,
       "magazine_capacity": 30,
-      "base_dispersion_moa": 2.2,
+      "base_dispersion_moa": 0.82,
       "notes": "Nominal 16.3-inch AK-pattern 7.62x39mm profile."
     },
     {
@@ -186,7 +186,7 @@
       "sight_height_in": 0.75,
       "cyclic_rate_rpm": 60,
       "magazine_capacity": 8,
-      "base_dispersion_moa": 2.5,
+      "base_dispersion_moa": 0.9,
       "notes": "Nominal 20-inch cylinder-bore 12-gauge pump profile (similar to Mossberg 590 / Remington 870)."
     }
   ]

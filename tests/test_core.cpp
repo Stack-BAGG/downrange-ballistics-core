@@ -60,7 +60,7 @@ void test_9mm_and_rifle_trajectories() {
 }
 
 void test_resolver_mods_recoil_and_measured_override() {
-    FirearmSpec carbine{16.0, 7.0, 3.1, 2.6, 1.4};
+    FirearmSpec carbine{16.0, 7.0, 3.1, 2.6, 0.48};
     AmmoSpec rem223{};
     rem223.drag_model = DragModel::G1;
     rem223.bc_imperial = 0.269;
@@ -73,11 +73,13 @@ void test_resolver_mods_recoil_and_measured_override() {
     rem223.powder_charge_gr = 25.0;
     rem223.gas_velocity_mps = 1430.0;
     rem223.pellet_count = 1;
-    rem223.ammo_dispersion_moa = 1.2;
+    rem223.ammo_dispersion_moa = 0.42;
 
     // 16" vs 24" test barrel reduces MV by 8 * 35 = 280 fps -> 2,960 fps (matches BBTI ~2,961 fps!).
+    // 1-axis sigma combines in quadrature: hypot(0.48, 0.42) = 0.6378 MOA (~1.95 MOA expected 5-shot ES).
     const EffectiveShot base = resolve_shot(carbine, rem223);
     assert(near(base.muzzle_velocity_mps / kMetersPerFoot, 2960.0, 0.001));
+    assert(near(base.horizontal_sigma_moa, std::hypot(0.48, 0.42), 1e-6));
     assert(base.recoil.impulse_ns > 3.5 && base.recoil.energy_j > 2.5);
     assert(base.provenance == Provenance::Nominal);
 
@@ -143,6 +145,29 @@ void test_dispersion_shotgun_and_surfaces() {
     const ImpactResult hit_ricochet = evaluate_impact(st, s9, grazing_normal, ar500, 99);
     assert(hit_ricochet.outcome == ImpactOutcome::Ricocheted);
     assert(hit_ricochet.out_velocity.y > 0.0);
+
+    // Poncelet 4" Pine Wood (10 cm, H=85, kv=0.0019): stops .22 LR @ 25yd, lets 9mm pierce, and strips >50% energy from .223 Rem!
+    SurfaceSpec pine4in{85.0, 10.0, 0.0, 0.0, 2.6, 0.0019};
+    EffectiveShot s22lr{};
+    s22lr.bullet_mass_kg = 40.0 * kKgPerGrain;
+    s22lr.bullet_diameter_m = 0.223 * kMetersPerInch;
+    s22lr.muzzle_velocity_mps = 1140.0 * kMetersPerFoot;
+    const ProjectileState st22 = init_projectile(s22lr, {0, 1.5, 0}, {1, 0, 0});
+    assert(evaluate_impact(st22, s22lr, {-1, 0, 0}, pine4in, 99).outcome == ImpactOutcome::Stopped);
+
+    EffectiveShot s9_25yd = s9;
+    s9_25yd.muzzle_velocity_mps = 1110.0 * kMetersPerFoot;
+    const ProjectileState st9_25 = init_projectile(s9_25yd, {0, 1.5, 0}, {1, 0, 0});
+    assert(evaluate_impact(st9_25, s9_25yd, {-1, 0, 0}, pine4in, 99).outcome == ImpactOutcome::Penetrated);
+
+    EffectiveShot s223{};
+    s223.bullet_mass_kg = 55.0 * kKgPerGrain;
+    s223.bullet_diameter_m = 0.224 * kMetersPerInch;
+    s223.muzzle_velocity_mps = 2630.0 * kMetersPerFoot; // ~100 yd impact velocity
+    const ProjectileState st223 = init_projectile(s223, {0, 1.5, 0}, {1, 0, 0});
+    const ImpactResult hit_pine_223 = evaluate_impact(st223, s223, {-1, 0, 0}, pine4in, 99);
+    assert(hit_pine_223.outcome == ImpactOutcome::Penetrated);
+    assert(hit_pine_223.remaining_energy_j < hit_pine_223.impact_energy_j * 0.50);
 }
 
 } // namespace

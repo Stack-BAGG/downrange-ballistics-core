@@ -1,6 +1,6 @@
 {
   "schema_version": "0.1.0",
-  "description": "13 starter real-world loads matching the nominal reference loads validated on stackbagg.com/pillars/guns/bullet-flight. All dispersion, velocity SD, and powder charge values are clearly tagged nominal_estimate until replaced by measured range data.",
+  "description": "13 starter real-world loads matching the nominal reference loads validated on stackbagg.com/pillars/guns/bullet-flight. ammo_dispersion_moa is 1-axis angular sigma (MOA; expected 5-shot ES ~ 3.06 * sigma_eff). All dispersion, velocity SD, and powder charge values are tagged nominal_estimate until replaced by measured range data.",
   "loads": [
     {
       "id": "9mm-115-fmj",
@@ -20,7 +20,7 @@
       "powder_charge_gr": 4.5,
       "gas_velocity_mps": 1220,
       "pellet_count": 1,
-      "ammo_dispersion_moa": 1.6
+      "ammo_dispersion_moa": 0.7
     },
     {
       "id": "9mm-124-fmj",
@@ -40,7 +40,7 @@
       "powder_charge_gr": 4.3,
       "gas_velocity_mps": 1220,
       "pellet_count": 1,
-      "ammo_dispersion_moa": 1.5
+      "ammo_dispersion_moa": 0.65
     },
     {
       "id": "45-acp-230-fmj",
@@ -60,7 +60,7 @@
       "powder_charge_gr": 5.0,
       "gas_velocity_mps": 1220,
       "pellet_count": 1,
-      "ammo_dispersion_moa": 1.4
+      "ammo_dispersion_moa": 0.6
     },
     {
       "id": "357-mag-158-jsp",
@@ -80,7 +80,7 @@
       "powder_charge_gr": 13.5,
       "gas_velocity_mps": 1280,
       "pellet_count": 1,
-      "ammo_dispersion_moa": 1.5
+      "ammo_dispersion_moa": 0.65
     },
     {
       "id": "38-spl-130-fmj",
@@ -100,7 +100,7 @@
       "powder_charge_gr": 4.0,
       "gas_velocity_mps": 1220,
       "pellet_count": 1,
-      "ammo_dispersion_moa": 1.5
+      "ammo_dispersion_moa": 0.65
     },
     {
       "id": "223-rem-55-fmj",
@@ -120,7 +120,7 @@
       "powder_charge_gr": 25.0,
       "gas_velocity_mps": 1430,
       "pellet_count": 1,
-      "ammo_dispersion_moa": 1.2
+      "ammo_dispersion_moa": 0.42
     },
     {
       "id": "22-lr-40-rn",
@@ -140,7 +140,7 @@
       "powder_charge_gr": 1.5,
       "gas_velocity_mps": 1220,
       "pellet_count": 1,
-      "ammo_dispersion_moa": 1.1
+      "ammo_dispersion_moa": 0.45
     },
     {
       "id": "308-win-150-fmj",
@@ -160,7 +160,7 @@
       "powder_charge_gr": 44.0,
       "gas_velocity_mps": 1430,
       "pellet_count": 1,
-      "ammo_dispersion_moa": 1.0
+      "ammo_dispersion_moa": 0.36
     },
     {
       "id": "65-cm-140-match",
@@ -180,7 +180,7 @@
       "powder_charge_gr": 41.5,
       "gas_velocity_mps": 1430,
       "pellet_count": 1,
-      "ammo_dispersion_moa": 0.45
+      "ammo_dispersion_moa": 0.16
     },
     {
       "id": "762x39-124-fmj",
@@ -200,7 +200,7 @@
       "powder_charge_gr": 25.5,
       "gas_velocity_mps": 1400,
       "pellet_count": 1,
-      "ammo_dispersion_moa": 1.6
+      "ammo_dispersion_moa": 0.62
     },
     {
       "id": "12ga-00-buck",
@@ -220,7 +220,7 @@
       "powder_charge_gr": 28.0,
       "gas_velocity_mps": 1220,
       "pellet_count": 8,
-      "ammo_dispersion_moa": 2.0,
+      "ammo_dispersion_moa": 0.75,
       "base_pattern_moa": 30.0
     },
     {
@@ -241,7 +241,7 @@
       "powder_charge_gr": 34.0,
       "gas_velocity_mps": 1220,
       "pellet_count": 1,
-      "ammo_dispersion_moa": 2.8
+      "ammo_dispersion_moa": 1.05
     },
     {
       "id": "12ga-75-birdshot",
@@ -261,7 +261,7 @@
       "powder_charge_gr": 18.0,
       "gas_velocity_mps": 1220,
       "pellet_count": 350,
-      "ammo_dispersion_moa": 2.0,
+      "ammo_dispersion_moa": 0.75,
       "base_pattern_moa": 42.0
     }
   ]

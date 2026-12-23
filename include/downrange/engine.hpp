@@ -68,7 +68,8 @@ struct AmmoSpec {
     double powder_charge_gr = 4.5;
     double gas_velocity_mps = 1220.0;
     int pellet_count = 1;
-    double ammo_dispersion_moa = 1.5;
+    // 1-axis angular standard deviation (sigma) in MOA. Expected 5-shot Extreme Spread ~ 3.06 * hypot(base_dispersion_moa, ammo_dispersion_moa).
+    double ammo_dispersion_moa = 0.65;
     double base_pattern_moa = 0.0;
 };
 
@@ -77,7 +78,8 @@ struct FirearmSpec {
     double twist_rate_in = 10.0;
     double mass_kg = 0.7;
     double sight_height_in = 0.65;
-    double base_dispersion_moa = 2.0;
+    // 1-axis angular standard deviation (sigma) in MOA. Combined in quadrature with ammo_dispersion_moa.
+    double base_dispersion_moa = 0.85;
 };
 
 struct ModSpec {
@@ -149,6 +151,8 @@ struct SurfaceSpec {
     double ricochet_max_grazing_deg = 12.0;
     double ricochet_speed_retention = 0.65;
     double exit_scatter_deg = 2.0;
+    // Optional Poncelet velocity-squared drag term (J / (cm^2 * (m/s)^2), per 5 cm reference thickness). Default 0 preserves linear model.
+    double drag_j_per_cm2_mps2 = 0.0;
 };
 
 struct ImpactResult {
