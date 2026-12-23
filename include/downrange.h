@@ -63,7 +63,7 @@ typedef struct dr_ammo_spec {
     double powder_charge_gr;
     double gas_velocity_mps;
     int pellet_count;
-    double ammo_dispersion_moa;
+    double ammo_dispersion_moa; /* 1-axis angular sigma (MOA); avg 5-shot ES ~ 3.06 * sigma_eff */
     double base_pattern_moa;
 } dr_ammo_spec;
 
@@ -72,7 +72,7 @@ typedef struct dr_firearm_spec {
     double twist_rate_in;
     double mass_kg;
     double sight_height_in;
-    double base_dispersion_moa;
+    double base_dispersion_moa; /* 1-axis angular sigma (MOA); combined in quadrature with ammo_dispersion_moa */
 } dr_firearm_spec;
 
 typedef struct dr_mod_spec {
@@ -144,6 +144,7 @@ typedef struct dr_surface_spec {
     double ricochet_max_grazing_deg;
     double ricochet_speed_retention;
     double exit_scatter_deg;
+    double drag_j_per_cm2_mps2; /* Poncelet v^2 drag term; 0.0 uses static hardness only */
 } dr_surface_spec;
 
 typedef struct dr_impact_result {

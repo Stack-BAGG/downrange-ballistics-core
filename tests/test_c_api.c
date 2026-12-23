@@ -34,6 +34,12 @@ int main(void) {
     assert(state.position.y == 0.0);
     assert(state.position.x / 0.9144 > 1600.0);
 
+    dr_surface_spec pine4 = {85.0, 10.0, 0.0, 0.0, 2.6, 0.0019};
+    dr_projectile_state s9_muzzle = dr_init_projectile(&shot, pos, (dr_vec3){1.0, 0.0, 0.0});
+    dr_impact_result imp = dr_evaluate_impact(&s9_muzzle, &shot, (dr_vec3){-1.0, 0.0, 0.0}, &pine4, 77);
+    assert(imp.outcome == DR_IMPACT_PENETRATED);
+    assert(imp.remaining_energy_j > 0.0 && imp.remaining_energy_j < imp.impact_energy_j * 0.35);
+
     printf("C11 ABI test passed (impact %.1f yd in %.2f s).\n", state.position.x / 0.9144, state.time_s);
     return 0;
 }

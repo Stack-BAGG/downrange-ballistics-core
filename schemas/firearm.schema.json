@@ -30,7 +30,7 @@
     "sight_height_in": { "type": "number", "minimum": 0 },
     "cyclic_rate_rpm": { "type": "number", "minimum": 0 },
     "magazine_capacity": { "type": "integer", "minimum": 1 },
-    "base_dispersion_moa": { "type": "number", "minimum": 0 },
+    "base_dispersion_moa": { "type": "number", "minimum": 0, "description": "1-axis angular standard deviation (sigma) in MOA; combined in quadrature with ammo_dispersion_moa (expected 5-shot ES ~ 3.06 * sigma_eff)." },
     "notes": { "type": "string" }
   }
 }

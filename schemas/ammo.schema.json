@@ -34,7 +34,7 @@
     "powder_charge_gr": { "type": "number", "minimum": 0 },
     "gas_velocity_mps": { "type": "number", "exclusiveMinimum": 0 },
     "pellet_count": { "type": "integer", "minimum": 1 },
-    "ammo_dispersion_moa": { "type": "number", "minimum": 0 },
+    "ammo_dispersion_moa": { "type": "number", "minimum": 0, "description": "1-axis angular standard deviation (sigma) in MOA; expected 5-shot Extreme Spread ~ 3.06 * hypot(base_dispersion_moa, ammo_dispersion_moa)." },
     "base_pattern_moa": { "type": "number", "minimum": 0 },
     "notes": { "type": "string" }
   }

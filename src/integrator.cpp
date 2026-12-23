@@ -199,11 +199,12 @@ ImpactResult evaluate_impact(
         return res;
     }
 
-    // 2. Parametric energy-per-area perforation threshold (game material simulation).
+    // 2. Parametric Poncelet energy-per-area perforation threshold (illustrative game material model).
     const double radius_cm = (shot.bullet_diameter_m * 100.0) * 0.5;
     const double area_cm2 = std::max(0.05, kPi * radius_cm * radius_cm);
     const double eff_thickness_cm = surface.thickness_cm / std::max(0.25, cos_incidence);
-    const double required_j = surface.hardness_j_per_cm2 * area_cm2 * (eff_thickness_cm / 5.0);
+    const double drag_term = std::max(0.0, surface.drag_j_per_cm2_mps2) * speed * speed;
+    const double required_j = (surface.hardness_j_per_cm2 + drag_term) * area_cm2 * (eff_thickness_cm / 5.0);
 
     if (impact_energy > required_j) {
         const double rem_j = impact_energy - required_j;
