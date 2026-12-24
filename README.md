@@ -35,6 +35,7 @@ Firearm Profile  +  Modifications (optional)  +  Ammo Profile  +  Environment
   - Deterministic seeded **2D Gaussian mechanical dispersion** ($\sigma_x, \sigma_y$ in MOA), muzzle velocity **SD** sampling, and shotgun pellet cone spread.
   - Simplified parametric game-surface impact model (penetration threshold, exit velocity, ricochet deflection).
 - **Community measurement tools:** [`docs/data-collection-guide.md`](docs/data-collection-guide.md) and [`tools/compute_stats.py`](tools/compute_stats.py) convert raw range CSVs (`N >= 10` shots) into schema-valid JSON files.
+- **Complete developer & parameter reference:** [`docs/architecture-and-parameters.md`](docs/architecture-and-parameters.md) documents the 5-stage simulation pipeline, every parameter across JSON/C++/C/Unity, 1-axis $\sigma$ MOA group conversions, and integration recipes (paired with [`docs/physics-spec.md`](docs/physics-spec.md)).
 
 ## Quick Build & Test
 
