@@ -32,10 +32,10 @@ Firearm Profile  +  Modifications (optional)  +  Ammo Profile  +  Environment
 - **C++17 + C ABI library (`include/`, `src/`):**
   - 3D point-mass **RK4** trajectory integrator with gravity, `G1`/`G7`/`GS` Mach-indexed drag, ICAO altitude/temperature/pressure atmosphere, and 3D wind vectors.
   - Barrel-length velocity scaling + **free-recoil** impulse, recoil velocity, and recoil energy (including propellant gas jet effect and suppressor/brake modifiers).
-  - Deterministic seeded **2D Gaussian mechanical dispersion** ($\sigma_x, \sigma_y$ in MOA), muzzle velocity **SD** sampling, and shotgun pellet cone spread.
+  - Deterministic seeded **2D Gaussian mechanical dispersion** (`σ_x, σ_y` in MOA), muzzle velocity **SD** sampling, and shotgun pellet cone spread.
   - Simplified parametric game-surface impact model (penetration threshold, exit velocity, ricochet deflection).
 - **Community measurement tools:** [`docs/data-collection-guide.md`](docs/data-collection-guide.md) and [`tools/compute_stats.py`](tools/compute_stats.py) convert raw range CSVs (`N >= 10` shots) into schema-valid JSON files.
-- **Complete developer & parameter reference:** [`docs/architecture-and-parameters.md`](docs/architecture-and-parameters.md) documents the 5-stage simulation pipeline, every parameter across JSON/C++/C/Unity, 1-axis $\sigma$ MOA group conversions, and integration recipes (paired with [`docs/physics-spec.md`](docs/physics-spec.md)).
+- **Complete developer & parameter reference:** [`docs/architecture-and-parameters.md`](docs/architecture-and-parameters.md) documents the 5-stage simulation pipeline, every parameter across JSON/C++/C/Unity, 1-axis σ MOA group conversions, and integration recipes (paired with [`docs/physics-spec.md`](docs/physics-spec.md)).
 
 ## Quick Build & Test
 

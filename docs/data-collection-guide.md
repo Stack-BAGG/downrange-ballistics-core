@@ -16,7 +16,7 @@ Small 3-shot and 5-shot groups have high statistical noise and systematically un
 - **Chronograph setup:** Record exact chronograph model (Doppler radar or optical) and distance from muzzle (`0 ft` for radar, typically `10–15 ft` for optical).
 - **Target measurement:** Measure `(x, y)` coordinates of every shot hole relative to an arbitrary origin on the target (in inches or mm) — `tools/compute_stats.py` automatically centers them on the group Mean Point of Impact (MPI) and computes:
   - **Mean Radius (MR)** in inches and MOA (the most statistically stable dispersion metric)
-  - **Horizontal & Vertical Standard Deviation** ($\sigma_x, \sigma_y$ in MOA)
+  - **Horizontal & Vertical Standard Deviation** (`σ_x, σ_y` in MOA)
   - **Extreme Spread (ES)** in MOA
   - **Mean MV, Velocity SD, and Velocity ES** in fps
 

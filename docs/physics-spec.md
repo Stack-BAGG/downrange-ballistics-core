@@ -1,64 +1,82 @@
-# Down Range Physics Specification (v0.1)
+# Down Range Physics Specification (v0.2)
 
 This document defines the exact equations implemented by `downrange-ballistics-core` (C++17) and mirrored by `downrange-ballistics-unity` (C#). Any port passing `vectors/golden-trajectories.json` within `0.1%` is compliant.
 
 ## 1. Constants & Units
 
 | Constant | Value | Description |
-|---|---|---|
-| $g$ | `9.80665 m/s²` | Standard gravity (acts along `-Y`) |
-| $R_{\text{air}}$ | `287.05 J/(kg·K)` | Specific gas constant for dry air |
-| $\gamma$ | `1.4` | Ratio of specific heats for air |
-| $L$ | `0.0065 K/m` | ICAO tropospheric lapse rate |
-| $P_0$ | `101325 Pa` | Standard sea-level pressure |
-| $T_0$ | `288.15 K` | Standard sea-level temperature (`15 °C`) |
-| `BC_TO_SI` | `703.0696 kg/m²` | Converts imperial BC ($\text{lb}/\text{in}^2$) to SI |
+| :--- | :--- | :--- |
+| `g` | `9.80665 m/s²` | Standard gravity (acts along `-Y`) |
+| `R_air` | `287.05 J/(kg·K)` | Specific gas constant for dry air |
+| `γ` | `1.4` | Ratio of specific heats for air |
+| `L` | `0.0065 K/m` | ICAO tropospheric lapse rate |
+| `P₀` | `101325 Pa` | Standard sea-level pressure |
+| `T₀` | `288.15 K` | Standard sea-level temperature (`15 °C`) |
+| `BC_TO_SI` | `703.0696 kg/m²` | Converts imperial BC (`lb/in²`) to SI |
 | `GRAIN_TO_KG` | `0.00006479891 kg` | Exact troy/avoirdupois grain |
-| `MOA_TO_RAD` | `0.0002908882086657 rad` | $1/60^\circ$ in radians ($\pi / 10800$) |
+| `MOA_TO_RAD` | `0.0002908882086657 rad` | `1/60°` in radians (`π / 10800`) |
 
 ## 2. Atmosphere Model (ICAO Barometric + Local Ground Temperature)
 
-Given local ground elevation $E$ (m), ground temperature $T_g$ (K), optional barometric pressure override $P_g$ (Pa, defaulting to ICAO pressure at $E$), and projectile height above ground $y$ (m):
+Given local ground elevation `E` (m), ground temperature `T_g` (K), optional barometric pressure override `P_g` (Pa, defaulting to ICAO pressure at `E`), and projectile height above ground `y` (m):
 
-$$P_g = P_0 \left(1 - \frac{L E}{T_0}\right)^{g / (R_{\text{air}} L)}$$
-
-$$T(y) = \max(216.65,\; T_g - L y), \qquad P(y) = P_g \left(\frac{T(y)}{T_g}\right)^{g / (R_{\text{air}} L)}$$
-
-$$\rho(y) = \frac{P(y)}{R_{\text{air}} T(y)}, \qquad c(y) = \sqrt{\gamma R_{\text{air}} T(y)}$$
+```text
+P_g  = P₀ × (1 - (L × E) / T₀)^(g / (R_air × L))
+T(y) = max(216.65, T_g - L × y)
+P(y) = P_g × (T(y) / T_g)^(g / (R_air × L))
+ρ(y) = P(y) / (R_air × T(y))
+c(y) = √(γ × R_air × T(y))
+```
 
 ## 3. External Ballistics (3D Point-Mass RK4)
 
-With projectile velocity $\mathbf{v}$, ambient 3D wind vector $\mathbf{w}$, relative air velocity $\mathbf{v}_{\text{rel}} = \mathbf{v} - \mathbf{w}$, airspeed $v_{\text{rel}} = \|\mathbf{v}_{\text{rel}}\|$, and Mach number $M = v_{\text{rel}} / c(y)$:
+With projectile velocity vector `v`, ambient 3D wind vector `w`, relative air velocity `v_rel = v - w`, airspeed magnitude `|v_rel|`, and Mach number `M = |v_rel| / c(y)`:
 
-$$k = \frac{\rho(y)\, \pi}{8} \cdot \frac{C_D(M)}{\text{BC}_{\text{imp}} \cdot 703.0696} \cdot v_{\text{rel}}$$
+```text
+k       = (ρ(y) × π / 8) × (C_D(M) / (BC_imp × 703.0696)) × |v_rel|
+a(y, v) = (0, -g, 0) - k × v_rel
+```
 
-$$\mathbf{a}(y, \mathbf{v}) = (0, -g, 0) - k\, \mathbf{v}_{\text{rel}}$$
-
-Drag coefficient $C_D(M)$ is linearly interpolated from the selected standard table (`G1`, `G7`, or `GS`) and clamped to the endpoints outside the table range. Integration advances $(\mathbf{p}, \mathbf{v})$ with classical 4th-order Runge-Kutta (`RK4`, default $\Delta t = 0.01\text{ s}$ for long-range curves or per-frame game ticks).
+Drag coefficient `C_D(M)` is linearly interpolated from the selected standard table (`G1`, `G7`, or `GS`) and clamped to the endpoints outside the table range. Integration advances `(p, v)` with classical 4th-order Runge-Kutta (`RK4`, default `Δt = 0.01 s` for long-range curves or per-frame game ticks).
 
 ## 4. Barrel-Length Velocity Scaling & Stackable Modifications
 
-Given an ammo's published velocity $v_{\text{ref}}$ from `test_barrel_in`, local slope `velocity_per_inch_fps`, effective firearm barrel length $L_{\text{eff}}$ (after barrel-swap modifiers), and suppressor boost $\Delta v_{\text{sup}}$:
+Given an ammo's published velocity `v_ref` from `test_barrel_in` (`L_ref`), local slope `velocity_per_inch_fps` (`s_barrel`), effective firearm barrel length `L_eff` (after barrel-swap modifiers), and additive suppressor/mod delta `Δv_mod`:
 
-$$v_{\text{eff}} = \max\!\left(100\text{ fps},\; v_{\text{ref}} + (L_{\text{eff}} - L_{\text{ref}})\cdot s_{\text{barrel}} + \Delta v_{\text{sup}}\right)$$
+```text
+v_eff = max(100 fps, v_ref + (L_eff - L_ref) × s_barrel + Δv_mod)
+```
 
 If a `measured_range_test` pairing matches `(firearm, mods, ammo)`, its measured `mean_mv_fps` and `mv_sd_fps` override the nominal calculation directly.
 
 ## 5. Free Recoil Impulse, Velocity & Energy
 
-Using standard SAAMI/NRA free-recoil mechanics with projectile mass $m_b$, muzzle velocity $v_0$, propellant charge mass $m_p$, effective gas-exit velocity $v_g$ (default `1220 m/s` pistol/shotgun, `1430 m/s` rifle), total firearm mass $M_g$ (including optic/suppressor/mod deltas), and brake/suppressor gas-recoil multiplier $\eta_{\text{gas}} \in [0.2, 1.0]$:
+Using standard SAAMI/NRA free-recoil mechanics with projectile mass `m_b`, muzzle velocity `v₀`, propellant charge mass `m_p`, effective gas-exit velocity `v_g` (default `1220 m/s` pistol/shotgun, `1430 m/s` rifle), total firearm mass `M_g` (including optic/suppressor/mod deltas), and brake/suppressor gas-recoil multiplier `η_gas` in `[0.15, 1.5]`:
 
-$$J = m_b v_0 + \eta_{\text{gas}}\, m_p v_g \quad [\text{N}\cdot\text{s}]$$
-
-$$v_{\text{recoil}} = \frac{J}{M_g} \quad [\text{m/s}], \qquad E_{\text{recoil}} = \frac{1}{2} M_g v_{\text{recoil}}^2 = \frac{J^2}{2 M_g} \quad [\text{J}]$$
+```text
+J        = (m_b × v₀) + (η_gas × m_p × v_g)     [N·s]
+v_recoil = J / M_g                               [m/s]
+E_recoil = 0.5 × M_g × v_recoil² = J² / (2 M_g)  [J]
+```
 
 ## 6. Mechanical Dispersion & Shotgun Patterning
 
-- **Single projectile:** `base_dispersion_moa` (firearm) and `ammo_dispersion_moa` (ammunition) are defined as **sample-size-invariant 1-axis angular standard deviations ($\sigma$ in MOA)**. Sample two independent standard normals $(z_x, z_y)$ via deterministic seeded Box-Muller PRNG (`splitmix64`), scale by effective angular standard deviations $(\sigma_x, \sigma_y)$ in radians (combining firearm base $\sigma$ and ammo $\sigma$ in quadrature: $\sigma_{\text{eff}} = m_{\text{mod}} \sqrt{\sigma_{\text{gun}}^2 + \sigma_{\text{ammo}}^2}$, or using measured $\sigma_x, \sigma_y$ directly), and perturb the bore direction vector. For an isotropic 2D normal group, expected Mean Radius is $\approx 1.253\,\sigma_{\text{eff}}$, expected 5-shot Extreme Spread is $\approx 3.06\,\sigma_{\text{eff}}$, and expected 10-shot Extreme Spread is $\approx 3.74\,\sigma_{\text{eff}}$. Sample muzzle velocity from $\mathcal{N}(v_{\text{eff}}, \sigma_v^2)$.
-- **Multi-pellet shotgun load:** Sample each pellet's angular offset from a 2D Gaussian cone scaled by `choke_spread_multiplier` so ~95% of pellets fall within the expected 40-yard pattern diameter.
+- **Single projectile:** `base_dispersion_moa` (firearm) and `ammo_dispersion_moa` (ammunition) are defined as **sample-size-invariant 1-axis angular standard deviations (σ in MOA)**. Sample two independent standard normals `(z_x, z_y)` via deterministic seeded Box-Muller PRNG (`splitmix64`), scale by effective angular standard deviations `(σ_x, σ_y)` in radians (combining firearm base σ and ammo σ in quadrature: `σ_eff = m_mod × √(σ_gun² + σ_ammo²)`, or using measured `σ_x, σ_y` directly), and perturb the bore direction vector. For an isotropic 2D normal group:
+  - Expected Mean Radius `≈ 1.253 × σ_eff`
+  - Expected 5-shot Extreme Spread `≈ 3.06 × σ_eff`
+  - Expected 10-shot Extreme Spread `≈ 3.74 × σ_eff`
+  - Muzzle velocity is sampled from a normal distribution `N(v_eff, σ_v²)`.
+- **Multi-pellet shotgun load:** Sample each pellet's angular offset from a 2D Gaussian cone scaled by `pattern_spread_multiplier` so ~95% of pellets fall within the expected 40-yard pattern diameter.
 
 ## 7. Simplified Game-Surface Interaction (Illustrative Poncelet Model)
 
-For game engines, each surface material defines `{ hardness_j_per_cm2, thickness_cm, ricochet_max_grazing_deg, ricochet_speed_retention, exit_scatter_deg, drag_j_per_cm2_mps2 }`. On impact at speed $v$ and grazing angle $\theta_g$ (angle between velocity vector and surface tangent):
-- If $\theta_g \le \theta_{\text{ricochet}}$ and surface is rigid (e.g., steel/concrete/water), deflect along reflected vector with speed retention factor.
-- Otherwise compute Poncelet perforation work $E_{\text{req}} = (H + k_v v^2)\, A_{\text{bullet}}\, (t_{\text{eff}} / 5\text{ cm})$, where $H$ is static crush resistance (`hardness_j_per_cm2`) and $k_v v^2$ captures velocity-squared hydrodynamic drag (`drag_j_per_cm2_mps2`, default `0` for linear materials). If $E_k > E_{\text{req}}$, exit on the far side with remaining kinetic energy $E_{\text{exit}} = E_k - E_{\text{req}}$ and minor exit deflection. This model is illustrative for interactive simulations and is not a ballistic armor or backstop safety rating.
+For game engines, each surface material defines `{ hardness_j_per_cm2, thickness_cm, ricochet_max_grazing_deg, ricochet_speed_retention, exit_scatter_deg, drag_j_per_cm2_mps2 }`. On impact at speed `v` and grazing angle `θ_g` (angle between velocity vector and surface tangent):
+- If `θ_g ≤ θ_ricochet` and the surface is rigid (`hardness_j_per_cm2 >= 800`, e.g., steel/concrete/rock), deflect along the reflected vector with `ricochet_speed_retention`.
+- Otherwise compute Poncelet perforation work:
+
+```text
+E_req = (H + k_v × v²) × A_bullet × (t_eff / 5 cm)
+t_eff = t / max(0.15, sin(θ_g))
+```
+
+where `H` is static crush resistance (`hardness_j_per_cm2`) and `k_v × v²` captures velocity-squared hydrodynamic drag (`drag_j_per_cm2_mps2`, default `0` for linear materials). If kinetic energy `E_k > E_req`, the projectile exits on the far side with remaining kinetic energy `E_exit = E_k - E_req` and Gaussian exit deflection `exit_scatter_deg`. This model is illustrative for interactive simulations and is not a ballistic armor or backstop safety rating.
