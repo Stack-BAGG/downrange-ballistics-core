@@ -1,76 +1,81 @@
-# Antigravity issue workflow
+# Antigravity laptop poller
 
-Comment on an issue to hand it to the Antigravity coding agent. The agent works
-on a branch, this repo's checks run against its changes, and the result comes
-back as a pull request for a person to review and merge.
+Comment `/agy <instruction>` on an issue, and Antigravity on the laptop picks
+it up, works on a branch, runs this repo's checks, and opens a pull request for
+you to review. It uses the laptop's own Antigravity and GitHub CLI sign-ins, so
+jobs count against your Google AI plan, not a paid API key, and need no new
+tokens or secrets.
 
-## How to queue a job
+## How it works
 
-1. Open an issue that describes the work.
-2. Comment a line that starts with `/agy`, plus any extra instruction:
+Every 5 minutes launchd runs `python -m agy_poller run`. Each pass:
 
-   ```
-   /agy Add a test for the G7 drag table lookup at Mach 0.9
-   ```
+1. Lists new issue comments on the watched repos with your `gh` sign-in.
+2. Skips anything that isn't a line starting with `/agy` from an allowed login,
+   comments on pull requests, bot comments and the poller's own comments.
+3. Reacts 👀 and comments that it started.
+4. Makes a fresh git worktree on `agy/issue-<N>` (continuing it if it exists).
+5. Runs `agy -p` there, headless, with JSON output, a time cap and per-run
+   permission rules. Then runs the checks in `agy.toml` and sends failures back
+   to the same conversation, up to `max_attempts` turns.
+6. Refuses to publish if any protected path changed. Otherwise commits, pushes
+   the branch (never with force, git hooks off), opens or updates the PR, and
+   comments back with the link and token count.
 
-3. The workflow reacts with 👀, comments with the run link, and later comments
-   again with the PR link, whether the checks passed, tokens used and an
-   estimated cost.
+A lock file stops overlapping passes, and a state file stops a comment from
+running twice. The first pass on a new repo only records the time, so old
+comments never run.
 
-Comment `/agy <follow-up>` on the same issue to have the agent continue on the
-same branch. New commits go to the open PR.
+## Guardrails for the agent
 
-Only logins in `allowed_users` (in `agy.toml`) can start a run. The issue body is
-only shown to the agent when the issue's author is also on that list; otherwise
-the agent works from the `/agy` comment alone. Comments on pull requests and
-edited comments are ignored.
+Passed with `--settings` for each run only, never written to your
+`~/.gemini/antigravity-cli/settings.json`:
 
-## What the agent can and can't do
+- Edits are allowed in the worktree (`--mode accept-edits`), but not under
+  `.github/` or `.git/`. Writes outside the worktree are denied in headless mode.
+- Commands are denied unless they start with an entry in
+  `agent_allow_commands`. `git push`, `gh`, `sudo`, `curl`, `wget`, `ssh`,
+  `scp` and `security` are always denied, and so is all web access.
+- `--sandbox` runs commands in Antigravity's terminal sandbox where available.
+- `GH_TOKEN`, `GITHUB_TOKEN` and `GEMINI_API_KEY` are removed from the agent's
+  environment. Checks run with a near-empty environment.
+- The issue body reaches the agent only if the issue's author is allowed.
+  Otherwise it works from the `/agy` comment alone.
 
-- Read, create and edit files in the repo. Nothing under `.github/` or `.git/`.
-- No shell, web access, subagents or image tools. The workflow runs the checks
-  in `agy.toml` after each agent turn and feeds failures back, up to
-  `max_attempts` turns.
-- The agent step only gets `GEMINI_API_KEY`. It never sees a GitHub token.
-  The key is removed from the environment before the agent starts.
-- Checks run as a separate Unix user (`agyverify`) in a copy of the tree
-  without `.git`, with an empty environment, so code the agent writes can't
-  read the workflow's secrets.
-- The publish step refuses to push if any protected path changed, pushes only
-  to `agy/issue-<N>` (never with force), and runs git with hooks disabled.
-- Per-run ceilings: `budget.max_model_calls` and `budget.max_total_tokens`,
-  enforced by the SDK, plus a 60-minute job timeout.
+## Install on the Mac
 
-## One-time setup
+You need Python 3.11+ (`brew install python`), the Antigravity CLI signed in
+(`agy login --status` exits 0) and the GitHub CLI signed in (`gh auth status`).
 
-1. **Create a GitHub App** for the bot identity (org settings > Developer
-   settings > GitHub Apps > New GitHub App):
-   - Webhook: turn off "Active".
-   - Repository permissions: Contents read and write, Issues read and write,
-     Pull requests read and write. Metadata read is added automatically.
-   - Where it can be installed: only this account.
-   - After creating it, note the **Client ID** and generate a **private key**.
-   - Install the app on the org, for selected repositories only.
-2. **Get a Gemini API key**, ideally in a dedicated Google Cloud project with a
-   budget alert, since the key is billed per token.
-3. **Add to this repo** (Settings > Secrets and variables > Actions):
-   - Secret `GEMINI_API_KEY`
-   - Secret `AGY_APP_PRIVATE_KEY` (the whole .pem file)
-   - Variable `AGY_APP_CLIENT_ID`
-4. **Protect `main`** (require a pull request before merging), so the app token
-   can never update `main` directly.
+1. In a checkout of this repo, run `.github/agy/launchd/install.sh`.
+   The first run writes `~/.config/agy-poller/config.toml` and stops.
+2. Edit that file: `repos` and `allowed_users`. Leave the rest as is to start.
+3. Optional: try a pass by hand first. Nothing is posted or pushed:
+   `cd ~/agy-poller/app && python3 -m agy_poller run --config ~/.config/agy-poller/config.toml --dry-run`
+4. Run `install.sh` again. It copies the poller to `~/agy-poller/app`, runs
+   `check`, and loads the launchd agent.
+
+Log: `~/agy-poller/logs/poller.log`. To update after changes here, run
+`install.sh` again. To stop it, run `.github/agy/launchd/uninstall.sh`.
+
+Jobs only run while the Mac is awake, logged in and signed in to Antigravity.
+
+## Queue a job
+
+```
+/agy Add a test for the G7 drag table lookup at Mach 0.9
+```
+
+Comment `/agy <follow-up>` on the same issue to continue on the same branch.
 
 ## Files
 
-- `agy.toml`: trigger, allowlist, model, checks, budgets, prices.
-- `agy_dispatch/`: the steps the workflow calls (`gate`, `ack`, `branch`,
-  `agent`, `publish`, `fail`).
-- `tests/`: `python -m pytest -q` from this folder. `test_policies_sdk.py`
-  runs against the real SDK's policy enforcer when it is installed.
-- `../workflows/agy.yml`: the workflow. `../workflows/agy-selftest.yml` runs
-  the tests on changes here.
+- `agy.toml`: this repo's checks, allowed agent commands, protected paths.
+- `poller.example.toml`: the laptop config template.
+- `agy_poller/`: the poller. `tests/`: run `python -m pytest -q` here.
+- `launchd/`: plist template and install and uninstall scripts.
 
-## Reusing it in another repo
+## Another repo
 
-Copy `.github/agy/` and `.github/workflows/agy*.yml`, then change `verify` in
-`agy.toml` to that repo's checks, and add the same secrets and variable.
+Add a `.github/agy/agy.toml` with that repo's checks to its default branch, and
+add the repo to `repos` in the laptop config.

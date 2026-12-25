@@ -1,64 +1,86 @@
+import subprocess
+
 import pytest
 
-from agy_dispatch.gitops import Git, GitError, branch_name
+from agy_poller.gitops import NO_HOOKS, Git, GitError, branch_name, prepare_worktree, remove_worktree
 
 
-class FakeRunner:
-    def __init__(self, responses=None):
-        self.calls = []
-        self.responses = responses or {}
+def git(cwd, *args):
+    return subprocess.run(["git", *args], cwd=cwd, check=True, capture_output=True,
+                          text=True).stdout
 
-    def __call__(self, args, cwd, env=None):
-        self.calls.append(tuple(args))
-        key = " ".join(args)
-        for prefix, resp in self.responses.items():
-            if key.startswith(prefix):
-                return resp
-        return (0, "")
+
+@pytest.fixture
+def origin(tmp_path):
+    origin = tmp_path / "origin.git"
+    seed = tmp_path / "seed"
+    subprocess.run(["git", "init", "-q", "--bare", "-b", "main", str(origin)], check=True)
+    subprocess.run(["git", "clone", "-q", str(origin), str(seed)], check=True)
+    (seed / "a.txt").write_text("a")
+    git(seed, "add", "a.txt")
+    git(seed, "-c", "user.name=t", "-c", "user.email=t@x", "commit", "-q", "-m", "init")
+    git(seed, "push", "-q", "origin", "HEAD:main")
+    return origin
 
 
 def test_branch_name():
     assert branch_name("agy/issue-", 12) == "agy/issue-12"
 
 
-def test_changed_files_parses_porcelain_including_untracked_and_renames():
-    r = FakeRunner({"status --porcelain": (0, " M src/a.cpp\n?? new.txt\nR  old.md -> docs/new.md\n")})
-    assert Git("/w", r).changed_files() == ["src/a.cpp", "new.txt", "docs/new.md", "old.md"]
+def test_prepare_worktree_new_branch_from_base(tmp_path, origin):
+    wt = prepare_worktree(str(origin), tmp_path / "clone", tmp_path / "wt", "agy/issue-1", "main")
+    assert (wt / "a.txt").read_text() == "a"
+    assert git(wt, "rev-parse", "--abbrev-ref", "HEAD").strip() == "agy/issue-1"
 
 
-def test_checkout_issue_branch_reuses_remote_branch():
-    r = FakeRunner({"ls-remote --exit-code --heads origin agy/issue-3": (0, "abc\trefs/heads/agy/issue-3")})
-    Git("/w", r).checkout_issue_branch("agy/issue-3", base="main")
-    assert ("fetch", "origin", "agy/issue-3") in r.calls
-    assert ("checkout", "-B", "agy/issue-3", "origin/agy/issue-3") in r.calls
+def test_prepare_worktree_reuses_remote_branch(tmp_path, origin):
+    wt = prepare_worktree(str(origin), tmp_path / "clone", tmp_path / "wt", "agy/issue-2", "main")
+    (wt / "b.txt").write_text("b")
+    g = Git(str(wt))
+    g.commit("b")
+    g.push("agy/issue-2")
+    remove_worktree(tmp_path / "clone", wt)
+    assert not wt.exists()
+    wt2 = prepare_worktree(str(origin), tmp_path / "clone", tmp_path / "wt", "agy/issue-2", "main")
+    assert (wt2 / "b.txt").read_text() == "b"
 
 
-def test_checkout_issue_branch_creates_from_base():
-    r = FakeRunner({"ls-remote --exit-code --heads origin agy/issue-3": (2, "")})
-    Git("/w", r).checkout_issue_branch("agy/issue-3", base="main")
-    assert ("checkout", "-B", "agy/issue-3", "origin/main") in r.calls
+def test_changed_files_includes_untracked_and_renames(tmp_path, origin):
+    wt = prepare_worktree(str(origin), tmp_path / "clone", tmp_path / "wt", "b", "main")
+    (wt / "new.txt").write_text("n")
+    git(wt, "mv", "a.txt", "moved.txt")
+    assert sorted(Git(str(wt)).changed_files()) == ["a.txt", "moved.txt", "new.txt"]
 
 
-def test_push_never_forces_and_uses_token_header_not_url():
+def test_show_file_reads_from_ref(tmp_path, origin):
+    prepare_worktree(str(origin), tmp_path / "clone", tmp_path / "wt", "b", "main")
+    assert Git(str(tmp_path / "clone")).show_file("origin/main", "a.txt") == "a"
+    assert Git(str(tmp_path / "clone")).show_file("origin/main", "missing.txt") is None
+
+
+class FakeRunner:
+    def __init__(self):
+        self.calls = []
+
+    def __call__(self, args, cwd, env=None):
+        self.calls.append(tuple(args))
+        return (0, "")
+
+
+def test_commit_and_push_disable_hooks_and_never_force():
     r = FakeRunner()
-    Git("/w", r).push("agy/issue-3", token="t0k")
-    push = [c for c in r.calls if "push" in c][0]
-    assert "--force" not in push and "-f" not in push
-    assert not any("t0k" in part for part in push if part.startswith("https://"))
+    g = Git("/w", r)
+    g.commit("m")
+    g.push("b")
+    for call in r.calls:
+        if "commit" in call or "push" in call:
+            assert NO_HOOKS in call
+        assert "--force" not in call and "-f" not in call
 
 
 def test_errors_raise():
-    r = FakeRunner({"-c core.hooksPath=/dev/null commit": (1, "nothing")})
+    def runner(args, cwd, env=None):
+        return (1, "boom")
+
     with pytest.raises(GitError):
-        Git("/w", r).commit("msg", author="bot <b@x>")
-
-
-def test_commit_and_push_disable_repo_hooks():
-    # Files written during the checks must not be able to run code with our token.
-    r = FakeRunner()
-    g = Git("/w", r)
-    g.commit("m", author="bot <b@x>")
-    g.push("b", token="t")
-    for call in r.calls:
-        if "commit" in call or "push" in call:
-            assert "core.hooksPath=/dev/null" in call
+        Git("/w", runner).commit("m")

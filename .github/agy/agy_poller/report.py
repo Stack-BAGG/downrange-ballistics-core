@@ -4,7 +4,8 @@ from __future__ import annotations
 import re
 from dataclasses import dataclass, field
 
-from .cost import Usage
+from .agy_cli import Usage
+from .trigger import BOT_MARKER
 
 MAX_AGENT_TEXT = 4000
 
@@ -16,16 +17,14 @@ class RunSummary:
     branch: str
     attempts: int
     verified: bool | None
-    stop_reason: str
+    status: str
     usage: Usage
-    cost_usd: float
     agent_text: str
-    run_url: str
     problems: list[str] = field(default_factory=list)
 
 
-def _defang(text: str, trigger: str | None) -> str:
-    """Break the trigger wherever it would start a line, so we never re-trigger."""
+def defang(text: str, trigger: str | None) -> str:
+    """Break the trigger wherever it would start a line."""
     if not trigger:
         return text
     pattern = re.compile(rf"(?m)^([ \t]*){re.escape(trigger)}")
@@ -36,26 +35,24 @@ def render_comment(s: RunSummary, trigger: str | None = "/agy") -> str:
     head = {
         "pr_opened": f"Opened {s.pr_url} from `{s.branch}`.",
         "pr_updated": f"Pushed new commits to {s.pr_url}.",
-        "no_changes": "The agent finished with no file changes.",
-        "blocked": "The agent changed protected paths, so nothing was pushed.",
+        "no_changes": "Antigravity finished with no file changes.",
+        "blocked": "Antigravity changed protected paths, so nothing was pushed.",
         "failed": "The run failed before it could finish.",
     }.get(s.outcome, s.outcome)
-    lines = [head, ""]
+    lines = [BOT_MARKER, head, ""]
+    if s.status != "SUCCESS":
+        lines.append(f"Antigravity ended with status `{s.status}`.")
     if s.verified is True:
         lines.append(f"Checks passed after {s.attempts} attempt(s).")
     elif s.verified is False:
         lines.append(f"Checks did not pass after {s.attempts} attempt(s). Review before merging.")
-    if s.stop_reason not in ("", "UNSPECIFIED"):
-        lines.append(f"The agent stopped early: `{s.stop_reason}`.")
     if s.problems:
         lines.append("Protected paths touched:")
         lines.extend(f"- `{p}`" for p in s.problems)
-    lines.append(f"Tokens: {s.usage.total:,} (cached input {s.usage.cached:,}). "
-                 f"Estimated cost: ${s.cost_usd:.2f}.")
-    lines.append(f"Run log: {s.run_url}")
+    lines.append(f"Tokens: {s.usage.total:,}. Runs on the laptop's Antigravity sign-in.")
     text = s.agent_text.strip()
     if text:
         if len(text) > MAX_AGENT_TEXT:
             text = text[:MAX_AGENT_TEXT] + "\n...[cut]"
         lines += ["", "<details><summary>Agent summary</summary>", "", text, "", "</details>"]
-    return _defang("\n".join(lines), trigger)
+    return defang("\n".join(lines), trigger)

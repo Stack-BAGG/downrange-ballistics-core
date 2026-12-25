@@ -1,4 +1,4 @@
-from agy_dispatch.prompt import build_retry_prompt, build_task_prompt, truncate
+from agy_poller.prompt import build_retry_prompt, build_task_prompt, truncate
 
 
 def test_task_prompt_includes_issue_and_instruction():

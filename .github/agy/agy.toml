@@ -1,42 +1,22 @@
-# Settings for the Antigravity issue workflow (.github/workflows/agy.yml).
-# The workflow always reads this file from the default branch.
+# Repo settings for the Antigravity laptop poller (.github/agy/agy_poller).
+# The poller always reads this file from the default branch.
 
-# Comment a line starting with this word on an issue to start a run.
-# A slash command, not an @mention, so no GitHub user gets pinged.
-trigger = "/agy"
-
-# Only these GitHub logins can start a run. The issue body is only given to the
-# agent when the issue's author is also on this list.
-allowed_users = ["bakerb15"]
-
-model = "gemini-4-hydrogen"
-
-# Agent turns: one to do the work, then fix-up turns while checks fail.
-max_attempts = 3
-
-# Checks run after each agent turn, as an unprivileged user with no secrets.
-# These mirror .github/workflows/ci.yml.
+# Checks the poller runs after each Antigravity turn. Failures go back to the
+# agent for another try, up to max_attempts turns. These mirror ci.yml.
 verify = [
   "cmake -S . -B build -DCMAKE_BUILD_TYPE=Release && cmake --build build",
   "ctest --test-dir build --output-on-failure",
   "python3 tests/validate_data.py",
   "./build/downrange_gen_vectors > /tmp/agy_vectors.json && diff -u vectors/golden-trajectories.json /tmp/agy_vectors.json",
 ]
+max_attempts = 3
 command_timeout_seconds = 1200
 
-# The agent cannot write here, and the publish step refuses any diff that does.
+# Commands the agent may run itself while it works (prefix match). Everything
+# else, and all web access, is denied for the run.
+agent_allow_commands = ["cmake", "ctest", "python3 tests/", "./build/"]
+
+# The agent may not write here, and the poller refuses any diff that does.
 protected_paths = [".github/", ".git/"]
 
 branch_prefix = "agy/issue-"
-
-[budget]
-# Hard ceilings per run, enforced by the SDK.
-max_model_calls = 80
-max_total_tokens = 3000000
-
-[pricing]
-# USD per million tokens, used only for the cost line in the issue comment.
-# Gemini 4 Hydrogen, standard tier, global endpoint, as listed Dec 2026.
-input_per_mtok = 1.50
-cached_input_per_mtok = 0.075
-output_per_mtok = 7.50

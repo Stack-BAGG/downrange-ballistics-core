@@ -1,11 +1,11 @@
-name: Antigravity dispatcher tests
+name: Antigravity poller tests
 
 on:
   pull_request:
-    paths: [".github/agy/**", ".github/workflows/agy*.yml"]
+    paths: [".github/agy/**", ".github/workflows/agy-selftest.yml"]
   push:
     branches: [main]
-    paths: [".github/agy/**", ".github/workflows/agy*.yml"]
+    paths: [".github/agy/**", ".github/workflows/agy-selftest.yml"]
 
 permissions:
   contents: read
@@ -21,7 +21,7 @@ jobs:
         with:
           python-version: "3.12"
       - name: Install
-        run: pip install -r .github/agy/requirements.txt pytest
+        run: pip install pytest
       - name: Test
         working-directory: .github/agy
         run: python -m pytest -q
