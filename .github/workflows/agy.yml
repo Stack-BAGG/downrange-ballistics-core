@@ -1,0 +1,135 @@
+# Hand an issue to the Antigravity coding agent.
+#
+# Comment `/agy <instruction>` on an issue (from an allowed login in
+# .github/agy/agy.toml). The job checks the commenter, runs the agent on
+# branch agy/issue-<N>, runs this repo's checks, opens or updates a PR, and
+# comments back with the PR link and a cost estimate. Nothing merges by itself.
+#
+# One-time setup: see .github/agy/README.md.
+name: Antigravity agent
+
+on:
+  issue_comment:
+    types: [created]
+
+# The default token only reads. Writes use the GitHub App token below.
+permissions:
+  contents: read
+
+concurrency:
+  group: agy-issue-${{ github.event.issue.number }}
+  cancel-in-progress: false
+
+jobs:
+  agent:
+    # Cheap pre-filter so ordinary comments don't start a runner.
+    # The gate step makes the real decision.
+    if: >-
+      github.event.issue.pull_request == null &&
+      contains(github.event.comment.body, '/agy')
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    env:
+      RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+      BASE: ${{ github.event.repository.default_branch }}
+    steps:
+      - name: Check out the default branch
+        uses: actions/checkout@v7
+        with:
+          ref: ${{ github.event.repository.default_branch }}
+          fetch-depth: 0
+          persist-credentials: false
+
+      - uses: actions/setup-python@v7
+        with:
+          python-version: "3.12"
+
+      # Run the dispatcher from a copy taken from the default branch, so
+      # nothing on the issue branch can change the code that holds the tokens.
+      - name: Stage the dispatcher
+        run: cp -R .github/agy "$RUNNER_TEMP/agy"
+
+      - name: Gate
+        id: gate
+        working-directory: ${{ runner.temp }}/agy
+        run: >-
+          python -m agy_dispatch gate
+          --event "$GITHUB_EVENT_PATH"
+          --config agy.toml
+          --github-output "$GITHUB_OUTPUT"
+          --state "$RUNNER_TEMP/agy-state.json"
+
+      - name: Create GitHub App token
+        if: steps.gate.outputs.run == 'true'
+        id: app
+        uses: actions/create-github-app-token@v3
+        with:
+          client-id: ${{ vars.AGY_APP_CLIENT_ID }}
+          private-key: ${{ secrets.AGY_APP_PRIVATE_KEY }}
+          permission-contents: write
+          permission-issues: write
+          permission-pull-requests: write
+
+      - name: Acknowledge
+        if: steps.gate.outputs.run == 'true'
+        working-directory: ${{ runner.temp }}/agy
+        env:
+          GH_TOKEN: ${{ steps.app.outputs.token }}
+        run: >-
+          python -m agy_dispatch ack --state "$RUNNER_TEMP/agy-state.json"
+          --repo "$GITHUB_REPOSITORY" --run-url "$RUN_URL"
+
+      - name: Check out the issue branch
+        if: steps.gate.outputs.run == 'true'
+        working-directory: ${{ runner.temp }}/agy
+        run: >-
+          python -m agy_dispatch branch --state "$RUNNER_TEMP/agy-state.json"
+          --workspace "$GITHUB_WORKSPACE" --base "$BASE"
+
+      - name: Install the Antigravity SDK
+        if: steps.gate.outputs.run == 'true'
+        run: |
+          python -m venv "$RUNNER_TEMP/agy-venv"
+          "$RUNNER_TEMP/agy-venv/bin/pip" install --quiet -r "$RUNNER_TEMP/agy/requirements.txt"
+
+      # Checks run as this user in a copy of the tree, with no secrets in
+      # their environment and no access to .git.
+      - name: Create the check user
+        if: steps.gate.outputs.run == 'true'
+        run: |
+          command -v rsync >/dev/null || sudo apt-get install -y rsync
+          sudo useradd --create-home --shell /bin/bash agyverify
+          sudo mkdir -p /srv/agy-verify
+
+      - name: Run the agent
+        if: steps.gate.outputs.run == 'true'
+        id: agent
+        working-directory: ${{ runner.temp }}/agy
+        env:
+          GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
+        run: >-
+          "$RUNNER_TEMP/agy-venv/bin/python" -m agy_dispatch agent
+          --state "$RUNNER_TEMP/agy-state.json" --config agy.toml
+          --workspace "$GITHUB_WORKSPACE" --result "$RUNNER_TEMP/agy-result.json"
+          --repo "$GITHUB_REPOSITORY" --run-as agyverify --sync-dir /srv/agy-verify
+
+      - name: Publish
+        if: steps.gate.outputs.run == 'true' && steps.agent.outcome == 'success'
+        working-directory: ${{ runner.temp }}/agy
+        env:
+          GH_TOKEN: ${{ steps.app.outputs.token }}
+          APP_SLUG: ${{ steps.app.outputs.app-slug }}
+        run: >-
+          python -m agy_dispatch publish --state "$RUNNER_TEMP/agy-state.json"
+          --config agy.toml --result "$RUNNER_TEMP/agy-result.json"
+          --workspace "$GITHUB_WORKSPACE" --repo "$GITHUB_REPOSITORY" --base "$BASE"
+          --run-url "$RUN_URL" --app-slug "$APP_SLUG"
+
+      - name: Report a failure
+        if: failure() && steps.gate.outputs.run == 'true' && steps.app.outputs.token != ''
+        working-directory: ${{ runner.temp }}/agy
+        env:
+          GH_TOKEN: ${{ steps.app.outputs.token }}
+        run: >-
+          python -m agy_dispatch fail --state "$RUNNER_TEMP/agy-state.json"
+          --repo "$GITHUB_REPOSITORY" --run-url "$RUN_URL"
