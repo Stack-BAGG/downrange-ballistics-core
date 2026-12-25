@@ -1,0 +1,2 @@
+# Pinned: the SDK is pre-1.0 and its API may change between releases.
+google-antigravity==0.1.24
