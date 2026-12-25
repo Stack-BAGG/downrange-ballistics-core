@@ -2,7 +2,7 @@
 
 This guide explains **how the Down Range simulation pipeline works** and documents **every input parameter, unit, default, and output structure** across the JSON schemas, C++17 API (`downrange::*`), C11 FFI (`dr_*`), and companion Unity C# package (`com.stackbagg.downrange`).
 
-For the underlying differential equations and physical constants, see [`docs/physics-spec.md`](physics-spec.md). For instructions on recording real chronograph and group data at the range, see [`docs/data-collection-guide.md`](data-collection-guide.md).
+For the underlying differential equations, physical constants, and omitted higher-order effects, see [`docs/physics-spec.md`](physics-spec.md). For instructions on recording real chronograph and group data at the range, see [`docs/data-collection-guide.md`](data-collection-guide.md).
 
 > **Educational & game-simulation software only.** This engine models external, muzzle, recoil, and simplified game-surface physics for games and classroom exploration. Never use it as a real-world aiming, doping, or fire-control tool, and never treat `SurfaceSpec` barriers as real-world ballistic cover ratings.
 
@@ -45,7 +45,7 @@ The solver contains **zero hardcoded firearm or cartridge names**. Every shot fl
                      ┌───────────────────────────┐
                      │ Stage 5: evaluate_impact()│  ◀── SurfaceSpec + surface normal
                      │  • Grazing ricochet check │
-                     │  • Poncelet (H + k_v v²)  │
+                     │  • Poncelet-inspired drag │
                      │  • Stopped / Pierced exit │
                      └───────────────────────────┘
 ```
@@ -73,9 +73,9 @@ Schema: [`schemas/firearm.schema.json`](../schemas/firearm.schema.json). Describ
 | `action_type` | *(catalog metadata)* | `ActionType` | enum | `semi_auto`, `bolt`, `pump`, `revolver`, `lever` | Metadata for audio/VFX/ejection logic. |
 | `provenance` | `Provenance` | `Provenance` | enum | `nominal_estimate` or `measured_range_test` | Tracks whether values are nominal or empirically measured. |
 | `barrel_length_in` | `barrel_length_in` | `BarrelLengthIn` | inches | `> 0` (`2.0–32.0`) | Compared against `AmmoSpec.test_barrel_in` to scale muzzle velocity. |
-| `twist_rate_in` | `twist_rate_in` | `TwistRateIn` | in/turn | `>= 0` (`0` = smoothbore) | Rifling twist rate (`7.0` = `1:7"`). Recorded for stability/spin extensions. |
+| `twist_rate_in` | `twist_rate_in` | `TwistRateIn` | in/turn | `>= 0` (`0` = smoothbore) | Rifling twist rate (`7.0` = `1:7"`). Recorded metadata; not yet used in flight physics. |
 | `mass_kg` | `mass_kg` | `MassKg` | kg | `> 0` (`0.35–14.0`) | Unloaded host mass; higher mass lowers free-recoil velocity & energy. |
-| `sight_height_in` | `sight_height_in` | `SightHeightIn` | inches | `>= 0` (`0.5–3.5`) | Mechanical height-over-bore offset from barrel axis to optic/iron sightline. |
+| `sight_height_in` | `sight_height_in` | `SightHeightIn` | inches | `>= 0` (`0.5–3.5`) | Mechanical height-over-bore offset resolved onto `EffectiveShot.effective_sight_height_m`. Recorded for downstream sightline/zero solvers; not yet applied by `FirearmEmitter` or the 3D Range bore-axis zero. |
 | `base_dispersion_moa` | `base_dispersion_moa` | `BaseDispersionMoa` | **1-axis σ MOA** | `>= 0` (`0.15–1.5`) | Intrinsic 1-axis angular standard deviation (σ) of the firearm platform (see §3). |
 
 ---
@@ -86,7 +86,7 @@ Schema: [`schemas/ammo.schema.json`](../schemas/ammo.schema.json). Describes an 
 
 | JSON Key | C++ (`AmmoSpec`) / C (`dr_ammo_spec`) | Unity C# (`AmmoSpec`) | Unit | Valid / Typical | Physical Role |
 | :--- | :--- | :--- | :--- | :--- | :--- |
-| `drag_model` | `drag_model` | `DragModel` | enum | `G1`, `G7`, `GS` | Standard drag curve: `G1` (flat-base/FMJ), `G7` (boat-tail match), `GS` (round sphere pellets). |
+| `drag_model` | `drag_model` | `DragModel` | enum | `G1`, `G7`, `GS` | Standard drag curve: `G1` (flat-base/FMJ), `G7` (boat-tail match — lower drag overall), `GS` (round sphere pellets). |
 | `bc_imperial` | `bc_imperial` | `BcImperial` | lb/in² | `(0, 2.0]` | Ballistic Coefficient relative to `drag_model` (converted to SI via `× 703.0696 kg/m²`). Higher BC = less drag & less wind drift. |
 | `bullet_weight_gr` | `bullet_weight_gr` | `BulletWeightGr` | grains | `> 0` (`1.25–750`) | Single-projectile (or single-pellet) mass (`1 gr = 64.79891 mg`). Sets kinetic energy and bullet momentum. |
 | `bullet_diameter_in` | `bullet_diameter_in` | `BulletDiameterIn` | inches | `> 0` (`0.095–0.729`) | Projectile caliber diameter; determines frontal area `A = π × (d / 2)²` for barrier perforation work. |
@@ -98,25 +98,25 @@ Schema: [`schemas/ammo.schema.json`](../schemas/ammo.schema.json). Describes an 
 | `gas_velocity_mps` | `gas_velocity_mps` | `GasVelocityMps` | m/s | `> 0` (`1220–1450`) | Effective propellant gas exit speed (`~1220 m/s` pistol/shotgun, `~1430 m/s` high-pressure rifle). |
 | `pellet_count` | `pellet_count` | `PelletCount` | count | `>= 1` (`1`, `8`, `350`) | Projectiles per trigger pull (`1` for bullets/slugs; `> 1` for buckshot/birdshot, multiplying total payload mass in recoil). |
 | `ammo_dispersion_moa` | `ammo_dispersion_moa` | `AmmoDispersionMoa` | **1-axis σ MOA** | `>= 0` (`0.12–1.1`) | Intrinsic 1-axis angular standard deviation (σ) of the cartridge (see §3). |
-| `base_pattern_moa` | `base_pattern_moa` | `BasePatternMoa` | MOA | `>= 0` (`0` or `28–45`) | Multi-pellet shotgun 95% cone diameter in MOA (`pattern_sigma = base_pattern_moa * choke_mult / 4`). |
+| `base_pattern_moa` | `base_pattern_moa` | `BasePatternMoa` | MOA | `>= 0` (`0` or `28–45`) | Multi-pellet shotgun cone parameter. Code samples each pellet with 1-axis `σ_pellet = base_pattern_moa × choke_mult / 2`, so ~95% of pellets fall inside a full pattern diameter of `≈ 2.45 × base_pattern_moa × choke_mult`. |
 
 ---
 
 ### 2.3 Stackable Modifications (`ModSpec`)
 
-Schema: [`schemas/modification.schema.json`](../schemas/modification.schema.json). Zero or more `ModSpec` entries can be stacked onto a firearm in `resolve_shot()`. Additive deltas sum; multipliers multiply; positive overrides replace base firearm fields.
+Schema: [`schemas/modification.schema.json`](../schemas/modification.schema.json). Zero or more `ModSpec` entries can be stacked onto a firearm in `resolve_shot()`. Additive deltas sum; positive multipliers multiply; positive overrides replace base firearm fields.
 
 | JSON Key | C++ (`ModSpec`) / C (`dr_mod_spec`) | Unity C# (`ModSpec`) | Default (No-Op) | Effect When Applied |
 | :--- | :--- | :--- | :--- | :--- |
-| `delta_mass_kg` | `delta_mass_kg` | `DeltaMassKg` | `0.0` kg | Added to `FirearmSpec.mass_kg` (clamped `≥ 0.1 kg`). Suppressors & scopes add mass and reduce free-recoil velocity. |
+| `delta_mass_kg` | `delta_mass_kg` | `DeltaMassKg` | `0.0` kg | Added to `FirearmSpec.mass_kg` (total firearm mass clamped `≥ 0.15 kg`). Suppressors & scopes add mass and reduce free-recoil velocity. |
 | `override_barrel_length_in` | `override_barrel_length_in` | `OverrideBarrelLengthIn` | `<= 0` (`null` in JSON) | If `> 0`, replaces `FirearmSpec.barrel_length_in` (e.g., `11.5"` SBR or `20"` rifle upper swap). |
-| `override_twist_rate_in` | `override_twist_rate_in` | `OverrideTwistRateIn` | `< 0` (`null` in JSON) | If `>= 0`, replaces `FirearmSpec.twist_rate_in`. |
-| `override_sight_height_in` | `override_sight_height_in` | `OverrideSightHeightIn` | `< 0` (`null` in JSON) | If `>= 0`, replaces `FirearmSpec.sight_height_in` (e.g., `2.9"` high-riser red dot). |
+| `override_twist_rate_in` | `override_twist_rate_in` | `OverrideTwistRateIn` | `< 0` (`null` in JSON) | If `>= 0`, replaces `FirearmSpec.twist_rate_in` (recorded metadata; not yet used in flight). |
+| `override_sight_height_in` | `override_sight_height_in` | `OverrideSightHeightIn` | `< 0` (`null` in JSON) | If `>= 0`, replaces `FirearmSpec.sight_height_in` on `EffectiveShot.effective_sight_height_m` (e.g., `2.9"` high-riser red dot). |
 | `muzzle_velocity_delta_fps` | `muzzle_velocity_delta_fps` | `MuzzleVelocityDeltaFps` | `0.0` fps | Direct additive velocity shift (e.g., `+15` to `+25 fps` suppressor freebore boost). |
-| `gas_recoil_multiplier` | `gas_recoil_multiplier` | `GasRecoilMultiplier` | `1.0` | Multiplies propellant gas recoil impulse (`~0.55` for a 2-port brake, `~0.72` for a suppressor; total clamped to `[0.15, 1.5]`). |
-| `dispersion_multiplier` | `dispersion_multiplier` | `DispersionMultiplier` | `1.0` | Scales combined rifle+ammo `σ_eff` (clamped to `[0.25, 3.0]`). |
-| `pattern_spread_multiplier` | `pattern_spread_multiplier` | `PatternSpreadMultiplier` | `1.0` | Scales shotgun `base_pattern_moa` (e.g., `0.58` for a 12-gauge Full Choke tube). |
-| `audio_tag` | `audio_tag` | `AudioTag` | `Standard` | Resolves to `Suppressed` (highest priority), `Braked`, or `Standard` for downstream audio/VFX hooks. |
+| `gas_recoil_multiplier` | `gas_recoil_multiplier` | `GasRecoilMultiplier` | `1.0` | Multiplies propellant gas recoil impulse (`~0.55` for a 2-port brake, `~0.72` for a suppressor; combined product clamped to `[0.1, 1.5]`). |
+| `dispersion_multiplier` | `dispersion_multiplier` | `DispersionMultiplier` | `1.0` | Multiplies combined rifle+ammo `σ_eff` whenever `> 0` (no upper/lower clamp in C++ or Unity). |
+| `pattern_spread_multiplier` | `pattern_spread_multiplier` | `PatternSpreadMultiplier` | `1.0` | Scales shotgun `base_pattern_moa` whenever `> 0` (e.g., `0.58` for a 12-gauge Full Choke tube). |
+| `audio_tag` | `audio_tag` | `AudioTag` | `Standard` | When multiple mods are stacked, the **last non-`Standard` mod** in the list sets `EffectiveShot.audio_tag` (`Suppressed` or `Braked`). |
 
 ---
 
@@ -135,14 +135,14 @@ Schema: [`schemas/environment.schema.json`](../schemas/environment.schema.json).
 
 ### 2.5 Empirical Range Override (`MeasuredOverride`)
 
-Schema: [`schemas/measured-pairing.schema.json`](../schemas/measured-pairing.schema.json). When real chronograph and group measurements (`N ≥ 10` shots) exist for a specific `(firearm, mods, ammo)` combination, passing `MeasuredOverride` with `enabled = true` bypasses the nominal barrel-slope and quadrature formulas:
+Schema: [`schemas/measured-pairing.schema.json`](../schemas/measured-pairing.schema.json). When real chronograph and/or group measurements exist for a specific `(firearm, mods, ammo)` combination, passing `MeasuredOverride` with `enabled = true` applies each positive field independently (leaving `0` fields at their resolved nominal values) and flips `provenance` to `Measured` whenever at least one field overrides:
 
 | Field | Unit | Override Behavior |
 | :--- | :--- | :--- |
-| `mean_mv_fps` | ft/s | If `> 0`, directly sets `EffectiveShot.muzzle_velocity_mps` and flips `provenance` to `Measured`. |
-| `mv_sd_fps` | ft/s | If `>= 0`, directly sets `EffectiveShot.mv_sd_mps`. |
-| `horizontal_sigma_moa` | 1-axis σ MOA | If `> 0`, directly sets `EffectiveShot.horizontal_sigma_moa` (allowing anisotropic horizontal vs. vertical dispersion). |
-| `vertical_sigma_moa` | 1-axis σ MOA | If `> 0`, directly sets `EffectiveShot.vertical_sigma_moa`. |
+| `mean_mv_fps` | ft/s | If `> 0`, overrides `EffectiveShot.muzzle_velocity_mps`. |
+| `mv_sd_fps` | ft/s | If `> 0`, overrides `EffectiveShot.mv_sd_mps`. |
+| `horizontal_sigma_moa` | 1-axis σ MOA | If `> 0`, overrides `EffectiveShot.horizontal_sigma_moa` (allowing anisotropic horizontal vs. vertical dispersion). |
+| `vertical_sigma_moa` | 1-axis σ MOA | If `> 0`, overrides `EffectiveShot.vertical_sigma_moa`. |
 
 Generate schema-valid measured JSON files from raw range CSVs with [`tools/compute_stats.py`](../tools/compute_stats.py).
 
@@ -150,21 +150,21 @@ Generate schema-valid measured JSON files from raw range CSVs with [`tools/compu
 
 ### 2.6 Illustrative Game-Surface Model (`SurfaceSpec` / `BallisticSurface`)
 
-Evaluates fast, deterministic material perforation, energy loss, and shallow-angle ricochet for interactive 3D scenes:
+Evaluates fast, deterministic material perforation, energy loss, and shallow-angle ricochet using a simplified **Poncelet-inspired** game-surface model for interactive 3D scenes:
 
 ```text
 E_req = (H + k_v × v²) × A_bullet × (t_eff / 5 cm)
-t_eff = t / max(0.15, sin(θ_g))
+t_eff = t / max(0.25, sin(θ_g))
 ```
 
 | C++ (`SurfaceSpec`) / C (`dr_surface_spec`) | Unity C# (`SurfaceSpec`) | Unit | Default | Physical Role |
 | :--- | :--- | :--- | :--- | :--- |
-| `hardness_j_per_cm2` | `HardnessJPerCm2` | J/cm² per 5 cm | `250.0` | Static material crush resistance `H` (e.g., `40` drywall, `85` pine wood, `150000` AR500 steel). |
-| `drag_j_per_cm2_mps2` | `DragJPerCm2Mps2` | J / (cm² · (m/s)²) | `0.0` | Poncelet velocity-squared hydrodynamic resistance `k_v` (e.g., `0.0019` for 4" pine wood so high-velocity rifle rounds lose ~58% energy; `0.0` keeps linear resistance). |
-| `thickness_cm` | `ThicknessCm` | cm | `5.0` | Nominal slab thickness `t`; oblique hits increase path length `t_eff = t / sin(θ_g)`. |
-| `ricochet_max_grazing_deg` | `RicochetMaxGrazingDeg` | degrees | `12.0` | Shallow grazing threshold `θ_g` below which rigid materials (`hardness >= 800`) deflect the projectile into a ricochet. |
-| `ricochet_speed_retention` | `RicochetSpeedRetention` | `[0, 1]` | `0.65` | Fraction of impact speed retained after a shallow grazing ricochet. |
-| `exit_scatter_deg` | `ExitScatterDeg` | degrees | `2.0` | 1-axis Gaussian angular deflection applied to projectiles exiting the back face of a perforated barrier. |
+| `hardness_j_per_cm2` | `HardnessJPerCm2` | J/cm² per 5 cm | `250.0` | Static material crush resistance `H` (Unity presets: `40` drywall, `85` pine wood, `4000` dirt berm, `6000` AR500 steel). |
+| `drag_j_per_cm2_mps2` | `DragJPerCm2Mps2` | J / (cm² · (m/s)²) | `0.0` | Poncelet-inspired velocity-squared hydrodynamic resistance `k_v` (e.g., `0.0019` for softwood so faster rounds incur steeper energy loss; `0.0` keeps static hardness only). |
+| `thickness_cm` | `ThicknessCm` | cm | `5.0` | Nominal slab thickness `t`; oblique hits increase path length `t_eff = t / max(0.25, sin(θ_g))`. |
+| `ricochet_max_grazing_deg` | `RicochetMaxGrazingDeg` | degrees | `12.0` | Shallow grazing threshold `θ_g`. Ricochet triggers whenever `grazing_angle_deg <= ricochet_max_grazing_deg` and `ricochet_speed_retention > 0` (no hardness gate; set either to `0` to disable ricochet, as on `Drywall`). |
+| `ricochet_speed_retention` | `RicochetSpeedRetention` | `[0, 1]` | `0.65` | Fraction of impact speed retained after a shallow grazing ricochet (clamped to `[0.05, 0.95]` when `> 0`). |
+| `exit_scatter_deg` | `ExitScatterDeg` | degrees | `2.0` | Post-perforation deflection scale; code applies a 2D Gaussian exit angle with 1-axis `σ_exit = 0.5 × exit_scatter_deg`. |
 
 ---
 
@@ -185,9 +185,10 @@ For an isotropic 2D Gaussian shot distribution (`σ_x = σ_y = σ_eff`), use the
 | **1-Axis Standard Deviation (σ)** | `1.000 × σ_eff` | `σ_eff = value` | `0.49 MOA` |
 | **50% Circular Error Probable (CEP₅₀)** | `1.177 × σ_eff` | `σ_eff = CEP₅₀ / 1.177` | `0.58 MOA` radius |
 | **Mean Radius (MR)** | `1.253 × σ_eff` | `σ_eff = MR / 1.253` | `0.61 MOA` mean radius |
-| **3-Shot Extreme Spread (avg ES₃)** | `≈ 2.35 × σ_eff` | `σ_eff ≈ ES₃ / 2.35` | `1.15 MOA` avg 3-shot ES |
+| **3-Shot Extreme Spread (avg ES₃)** | `≈ 2.41 × σ_eff` | `σ_eff ≈ ES₃ / 2.41` | `1.18 MOA` avg 3-shot ES |
 | **5-Shot Extreme Spread (avg ES₅)** | `≈ 3.06 × σ_eff` | `σ_eff ≈ ES₅ / 3.06` | **1.50 MOA avg 5-shot ES** |
-| **10-Shot Extreme Spread (avg ES₁₀)** | `≈ 3.74 × σ_eff` | `σ_eff ≈ ES₁₀ / 3.74` | `1.83 MOA` avg 10-shot ES |
+| **10-Shot Extreme Spread (avg ES₁₀)** | `≈ 3.81 × σ_eff` | `σ_eff ≈ ES₁₀ / 3.81` | `1.87 MOA` avg 10-shot ES |
+| **20-Shot Extreme Spread (avg ES₂₀)** | `≈ 4.45 × σ_eff` | `σ_eff ≈ ES₂₀ / 4.45` | `2.18 MOA` avg 20-shot ES |
 
 **Worked Example (`.223` 16" Carbine + 55 gr FMJ):**
 - Rifle `base_dispersion_moa = 0.48`, Ammo `ammo_dispersion_moa = 0.42`.

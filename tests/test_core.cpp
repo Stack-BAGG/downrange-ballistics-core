@@ -94,12 +94,101 @@ void test_resolver_mods_recoil_and_measured_override() {
     assert(sup.recoil.energy_j < base.recoil.energy_j);
     assert(sup.audio_tag == AudioTag::Suppressed);
 
-    // Measured override replaces nominal MV, SD, and dispersion cleanly.
+    // Measured override: full override replaces nominal MV, SD, and dispersion cleanly.
     MeasuredOverride meas{true, 2961.0, 14.5, 0.85, 0.92};
     const EffectiveShot over = resolve_shot(carbine, rem223, {}, &meas);
     assert(over.provenance == Provenance::Measured);
     assert(near(over.muzzle_velocity_mps / kMetersPerFoot, 2961.0, 1e-6));
+    assert(near(over.mv_sd_mps / kMetersPerFoot, 14.5, 1e-6));
     assert(near(over.horizontal_sigma_moa, 0.85, 1e-6));
+    assert(near(over.vertical_sigma_moa, 0.92, 1e-6));
+
+    // Partial MeasuredOverride (speed-only): keeps nominal dispersion instead of zeroing spread.
+    MeasuredOverride speed_only{true, 2961.0, 14.5, 0.0, 0.0};
+    const EffectiveShot over_mv = resolve_shot(carbine, rem223, {}, &speed_only);
+    assert(over_mv.provenance == Provenance::Measured);
+    assert(near(over_mv.muzzle_velocity_mps / kMetersPerFoot, 2961.0, 1e-6));
+    assert(near(over_mv.horizontal_sigma_moa, base.horizontal_sigma_moa, 1e-6));
+    assert(near(over_mv.vertical_sigma_moa, base.vertical_sigma_moa, 1e-6));
+
+    // Partial MeasuredOverride (dispersion-only): applies without requiring mean_mv_fps > 0.
+    MeasuredOverride disp_only{true, 0.0, 0.0, 0.55, 0.62};
+    const EffectiveShot over_disp = resolve_shot(carbine, rem223, {}, &disp_only);
+    assert(over_disp.provenance == Provenance::Measured);
+    assert(near(over_disp.muzzle_velocity_mps, base.muzzle_velocity_mps, 1e-6));
+    assert(near(over_disp.mv_sd_mps, base.mv_sd_mps, 1e-6));
+    assert(near(over_disp.horizontal_sigma_moa, 0.55, 1e-6));
+    assert(near(over_disp.vertical_sigma_moa, 0.62, 1e-6));
+
+    // Enabled override with all zeroes leaves nominal values and Nominal provenance untouched.
+    MeasuredOverride empty_meas{true, 0.0, 0.0, 0.0, 0.0};
+    const EffectiveShot over_empty = resolve_shot(carbine, rem223, {}, &empty_meas);
+    assert(over_empty.provenance == Provenance::Nominal);
+    assert(near(over_empty.muzzle_velocity_mps, base.muzzle_velocity_mps, 1e-6));
+    assert(near(over_empty.horizontal_sigma_moa, base.horizontal_sigma_moa, 1e-6));
+}
+
+void test_level_shots_25_to_500yd_vs_js_ballistics() {
+    // Independent level-bore (0 deg) reference vectors cross-checked against js-ballistics@3.1.0 (RK4, ICAO sea level, 10 mph full crosswind).
+    struct LevelCase {
+        double bc;
+        double weight_gr;
+        double mv_fps;
+        double dist_yd;
+        double exp_drop_in;
+        double exp_wind_in;
+        double exp_vel_fps;
+        double exp_tof_s;
+    };
+
+    const LevelCase cases[] = {
+        {0.120, 115.0, 1180.0,  25.0,  0.817,  0.391, 1104.10, 0.06578},
+        {0.120, 115.0, 1180.0, 100.0, 14.775,  5.609,  956.64, 0.28611},
+        {0.269,  55.0, 2960.0,  25.0,  0.127,  0.070, 2869.87, 0.02573},
+        {0.269,  55.0, 2960.0, 100.0,  2.158,  1.161, 2610.19, 0.10795},
+        {0.269,  55.0, 2960.0, 300.0, 23.442, 11.884, 1985.88, 0.37158},
+        {0.269,  55.0, 2960.0, 500.0, 81.167, 38.214, 1467.41, 0.72388},
+        {0.408, 150.0, 2820.0, 100.0,  2.311,  0.802, 2593.40, 0.11094},
+        {0.408, 150.0, 2820.0, 300.0, 23.461,  7.849, 2172.66, 0.36375},
+        {0.408, 150.0, 2820.0, 500.0, 74.467, 23.912, 1793.92, 0.66778},
+        {0.578, 140.0, 2675.0, 100.0,  2.528,  0.603, 2518.95, 0.11557},
+        {0.578, 140.0, 2675.0, 300.0, 24.758,  5.759, 2222.66, 0.36917},
+        {0.578, 140.0, 2675.0, 500.0, 75.315, 17.053, 1946.88, 0.65764},
+    };
+
+    Environment env{};
+    env.wind_mps = {0.0, 0.0, 10.0 * 0.44704}; // 10 mph full crosswind along +Z
+
+    for (const LevelCase& c : cases) {
+        EffectiveShot s{};
+        s.drag_model = DragModel::G1;
+        s.bc_imperial = c.bc;
+        s.bullet_mass_kg = c.weight_gr * kKgPerGrain;
+        s.muzzle_velocity_mps = c.mv_fps * kMetersPerFoot;
+
+        ProjectileState st = init_projectile(s, {0.0, 0.0, 0.0}, {1.0, 0.0, 0.0});
+        const double target_x = c.dist_yd * kMetersPerYard;
+        const double dt = 0.001;
+        ProjectileState prev = st;
+        while (st.position.x < target_x && st.time_s < 5.0) {
+            prev = st;
+            step_rk4(st, s, env, dt, -1000.0);
+        }
+        const double frac = (target_x - prev.position.x) / (st.position.x - prev.position.x);
+        const double y_m = prev.position.y + (st.position.y - prev.position.y) * frac;
+        const double z_m = prev.position.z + (st.position.z - prev.position.z) * frac;
+        const double v_mps = prev.speed_mps + (st.speed_mps - prev.speed_mps) * frac;
+        const double t_s = prev.time_s + (st.time_s - prev.time_s) * frac;
+
+        const double drop_in = -y_m / kMetersPerInch;
+        const double wind_in = z_m / kMetersPerInch;
+        const double vel_fps = v_mps / kMetersPerFoot;
+
+        assert(std::abs(drop_in - c.exp_drop_in) <= std::max(0.02, c.exp_drop_in * 0.003));
+        assert(std::abs(wind_in - c.exp_wind_in) <= std::max(0.02, c.exp_wind_in * 0.005));
+        assert(near(vel_fps, c.exp_vel_fps, 0.002));
+        assert(near(t_s, c.exp_tof_s, 0.002));
+    }
 }
 
 void test_dispersion_shotgun_and_surfaces() {
@@ -146,7 +235,7 @@ void test_dispersion_shotgun_and_surfaces() {
     assert(hit_ricochet.outcome == ImpactOutcome::Ricocheted);
     assert(hit_ricochet.out_velocity.y > 0.0);
 
-    // Poncelet 4" Pine Wood (10 cm, H=85, kv=0.0019): stops .22 LR @ 25yd, lets 9mm pierce, and strips >50% energy from .223 Rem!
+    // Poncelet-inspired 4" Pine Wood (10 cm, H=85, kv=0.0019): stops .22 LR @ 25yd, lets 9mm pierce, and strips >50% energy from .223 Rem.
     SurfaceSpec pine4in{85.0, 10.0, 0.0, 0.0, 2.6, 0.0019};
     EffectiveShot s22lr{};
     s22lr.bullet_mass_kg = 40.0 * kKgPerGrain;
@@ -176,6 +265,7 @@ int main() {
     test_atmosphere_and_drag();
     test_9mm_and_rifle_trajectories();
     test_resolver_mods_recoil_and_measured_override();
+    test_level_shots_25_to_500yd_vs_js_ballistics();
     test_dispersion_shotgun_and_surfaces();
     std::cout << "All downrange-ballistics-core C++17 tests passed!\n";
     return 0;

@@ -151,7 +151,7 @@ struct SurfaceSpec {
     double ricochet_max_grazing_deg = 12.0;
     double ricochet_speed_retention = 0.65;
     double exit_scatter_deg = 2.0;
-    // Optional Poncelet velocity-squared drag term (J / (cm^2 * (m/s)^2), per 5 cm reference thickness). Default 0 preserves linear model.
+    // Optional Poncelet-inspired velocity-squared drag term (J / (cm^2 * (m/s)^2), per 5 cm reference thickness). Default 0 preserves linear model.
     double drag_j_per_cm2_mps2 = 0.0;
 };
 

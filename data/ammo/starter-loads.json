@@ -1,6 +1,6 @@
 {
   "schema_version": "0.1.0",
-  "description": "13 starter real-world loads matching the nominal reference loads validated on stackbagg.com/pillars/guns/bullet-flight. ammo_dispersion_moa is 1-axis angular sigma (MOA; expected 5-shot ES ~ 3.06 * sigma_eff). All dispersion, velocity SD, and powder charge values are tagged nominal_estimate until replaced by measured range data.",
+  "description": "13 starter real-world loads matching the nominal reference loads cross-checked on stackbagg.com/pillars/guns/bullet-flight. ammo_dispersion_moa is 1-axis angular sigma (MOA; expected 5-shot ES ~ 3.06 * sigma_eff). All dispersion, velocity SD, and powder charge values are tagged nominal_estimate until replaced by measured range data.",
   "loads": [
     {
       "id": "9mm-115-fmj",

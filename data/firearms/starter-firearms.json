@@ -1,6 +1,6 @@
 {
   "schema_version": "0.1.0",
-  "description": "11 starter firearm physics profiles (nominal estimates; base_dispersion_moa is 1-axis angular sigma in MOA where expected 5-shot Extreme Spread ~ 3.06 * sigma_eff).",
+  "description": "12 starter firearm physics profiles (nominal estimates; base_dispersion_moa is 1-axis angular sigma in MOA where expected 5-shot Extreme Spread ~ 3.06 * sigma_eff).",
   "firearms": [
     {
       "id": "pistol-fullsize-9mm",
@@ -188,6 +188,23 @@
       "magazine_capacity": 8,
       "base_dispersion_moa": 0.9,
       "notes": "Nominal 20-inch cylinder-bore 12-gauge pump profile (similar to Mossberg 590 / Remington 870)."
+    },
+    {
+      "id": "shotgun-field-12ga-28in",
+      "name": "Field Pump Shotgun (12 Gauge, 28.0 in)",
+      "category": "shotgun",
+      "action_type": "pump",
+      "provenance": "nominal_estimate",
+      "compatible_calibers": ["12 Gauge"],
+      "default_ammo_id": "12ga-75-birdshot",
+      "barrel_length_in": 28.0,
+      "twist_rate_in": 0.0,
+      "mass_kg": 3.4,
+      "sight_height_in": 0.55,
+      "cyclic_rate_rpm": 60,
+      "magazine_capacity": 5,
+      "base_dispersion_moa": 0.9,
+      "notes": "Nominal 28-inch vent-rib 12-gauge field shotgun profile for clay/upland target loads."
     }
   ]
 }
