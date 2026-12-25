@@ -1,0 +1,33 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0">
+<dict>
+  <key>Label</key>
+  <string>com.stackbagg.agy-poller</string>
+  <key>ProgramArguments</key>
+  <array>
+    <string>@PYTHON@</string>
+    <string>-m</string>
+    <string>agy_poller</string>
+    <string>run</string>
+    <string>--config</string>
+    <string>@CONFIG@</string>
+  </array>
+  <key>WorkingDirectory</key>
+  <string>@APP_DIR@</string>
+  <key>EnvironmentVariables</key>
+  <dict>
+    <key>PATH</key>
+    <string>@PATH@</string>
+  </dict>
+  <!-- Every 5 minutes. The lock skips a run while a job is still going. -->
+  <key>StartInterval</key>
+  <integer>300</integer>
+  <key>RunAtLoad</key>
+  <true/>
+  <key>StandardOutPath</key>
+  <string>@LOG_DIR@/poller.log</string>
+  <key>StandardErrorPath</key>
+  <string>@LOG_DIR@/poller.log</string>
+</dict>
+</plist>

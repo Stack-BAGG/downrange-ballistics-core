@@ -1,79 +1,68 @@
 import pytest
 
-from agy_dispatch.config import Config, ConfigError, load_config
+from agy_poller.config import ConfigError, PollerConfig, RepoConfig, load_poller_config, load_repo_config
 
 
-def write(tmp_path, text):
-    p = tmp_path / "agy.toml"
+def write(tmp_path, name, text):
+    p = tmp_path / name
     p.write_text(text)
     return p
 
 
-def test_defaults_fill_missing_fields(tmp_path):
-    cfg = load_config(write(tmp_path, 'allowed_users = ["bakerb15"]\n'))
-    assert cfg.trigger == "/agy"
+def test_poller_defaults(tmp_path):
+    cfg = load_poller_config(write(tmp_path, "c.toml",
+                                   'repos = ["Stack-BAGG/core"]\nallowed_users = ["BakerB15"]\n'))
+    assert isinstance(cfg, PollerConfig)
+    assert cfg.repos == ("Stack-BAGG/core",)
     assert cfg.allowed_users == ("bakerb15",)
-    assert cfg.model == "gemini-4-hydrogen"
-    assert cfg.max_attempts == 3
-    assert cfg.verify == ()
-    assert cfg.protected_paths == (".github/", ".git/")
-    assert cfg.allowed_bots == ()
+    assert cfg.trigger == "/agy"
+    assert cfg.agy_bin == "agy" and cfg.gh_bin == "gh"
+    assert cfg.job_timeout_minutes == 45
+    assert str(cfg.work_dir).endswith("agy-poller")
+    assert not str(cfg.work_dir).startswith("~")
 
 
-def test_allowed_bots(tmp_path):
-    cfg = load_config(write(tmp_path, 'allowed_users = ["a"]\nallowed_bots = ["Claude[bot]"]\n'))
-    assert cfg.allowed_bots == ("claude[bot]",)
-
-
-def test_full_config(tmp_path):
-    cfg = load_config(write(tmp_path, """
-trigger = "/build"
-allowed_users = ["BakerB15", "helper"]
-model = "gemini-x"
-max_attempts = 2
-verify = ["make test"]
-protected_paths = [".github/", "LICENSE"]
-branch_prefix = "bot/issue-"
-
-[budget]
-max_model_calls = 10
-max_total_tokens = 5000
-
-[pricing]
-input_per_mtok = 2.0
-cached_input_per_mtok = 0.1
-output_per_mtok = 9.0
-"""))
-    # logins are compared case-insensitively, so they are stored lowercased
-    assert cfg.allowed_users == ("bakerb15", "helper")
-    assert cfg.trigger == "/build"
-    assert cfg.max_attempts == 2
-    assert cfg.verify == ("make test",)
-    assert cfg.protected_paths == (".github/", "LICENSE")
-    assert cfg.branch_prefix == "bot/issue-"
-    assert cfg.max_model_calls == 10
-    assert cfg.max_total_tokens == 5000
-    assert cfg.output_per_mtok == 9.0
-
-
-def test_empty_allowlist_is_rejected(tmp_path):
+def test_poller_needs_repos_and_users(tmp_path):
     with pytest.raises(ConfigError):
-        load_config(write(tmp_path, "allowed_users = []\n"))
-
-
-def test_bad_attempts_rejected(tmp_path):
+        load_poller_config(write(tmp_path, "c.toml", 'allowed_users = ["a"]\n'))
     with pytest.raises(ConfigError):
-        load_config(write(tmp_path, 'allowed_users = ["a"]\nmax_attempts = 0\n'))
+        load_poller_config(write(tmp_path, "c.toml", 'repos = ["o/r"]\n'))
+
+
+def test_repo_names_must_be_owner_slash_name(tmp_path):
+    with pytest.raises(ConfigError):
+        load_poller_config(write(tmp_path, "c.toml", 'repos = ["core"]\nallowed_users = ["a"]\n'))
 
 
 def test_trigger_must_not_be_an_at_mention(tmp_path):
-    # An @word pings whichever GitHub user owns that name.
     with pytest.raises(ConfigError):
-        load_config(write(tmp_path, 'allowed_users = ["a"]\ntrigger = "@agy"\n'))
+        load_poller_config(write(tmp_path, "c.toml",
+                                 'repos = ["o/r"]\nallowed_users = ["a"]\ntrigger = "@agy"\n'))
 
 
-def test_config_is_frozen(tmp_path):
-    cfg = load_config(write(tmp_path, 'allowed_users = ["a"]\n'))
-    assert isinstance(cfg, Config)
-    with pytest.raises(Exception):
-        cfg.model = "other"
+def test_repo_config_defaults(tmp_path):
+    cfg = load_repo_config(write(tmp_path, "agy.toml", ""))
+    assert isinstance(cfg, RepoConfig)
+    assert cfg.verify == ()
+    assert cfg.max_attempts == 3
+    assert cfg.protected_paths == (".github/", ".git/")
+    assert cfg.branch_prefix == "agy/issue-"
+    assert cfg.agent_allow_commands == ()
+
+
+def test_repo_config_full(tmp_path):
+    cfg = load_repo_config(write(tmp_path, "agy.toml", """
+verify = ["ctest"]
+max_attempts = 2
+protected_paths = [".github/", "LICENSE"]
+agent_allow_commands = ["cmake", "ctest"]
+"""))
+    assert cfg.verify == ("ctest",)
+    assert cfg.max_attempts == 2
+    assert cfg.protected_paths == (".github/", "LICENSE")
+    assert cfg.agent_allow_commands == ("cmake", "ctest")
+
+
+def test_repo_config_bad_attempts(tmp_path):
+    with pytest.raises(ConfigError):
+        load_repo_config(write(tmp_path, "agy.toml", "max_attempts = 0\n"))

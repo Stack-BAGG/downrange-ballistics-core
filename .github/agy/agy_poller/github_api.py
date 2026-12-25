@@ -39,7 +39,7 @@ class GitHub:
         headers = {"Authorization": f"Bearer {self.token}",
                    "Accept": "application/vnd.github+json",
                    "X-GitHub-Api-Version": "2022-11-28",
-                   "User-Agent": "agy-dispatch"}
+                   "User-Agent": "agy-poller"}
         status, data = self.transport(method, f"{API}{path}", headers,
                                       json.dumps(body) if body is not None else None)
         if status >= 300:
@@ -54,6 +54,24 @@ class GitHub:
         return self._call("POST", f"/repos/{self.repo}/issues/comments/{comment_id}/reactions",
                           {"content": content})
 
+    def list_issue_comments(self, since: str, max_pages: int = 5):
+        """Issue and PR comments created or updated since `since`, oldest first."""
+        out = []
+        for page in range(1, max_pages + 1):
+            q = urllib.parse.urlencode({"since": since, "sort": "created", "direction": "asc",
+                                        "per_page": 100, "page": page})
+            batch = self._call("GET", f"/repos/{self.repo}/issues/comments?{q}")
+            out.extend(batch)
+            if len(batch) < 100:
+                break
+        return out
+
+    def get_issue(self, number: int):
+        return self._call("GET", f"/repos/{self.repo}/issues/{number}")
+
+    def default_branch(self) -> str:
+        return self._call("GET", f"/repos/{self.repo}")["default_branch"]
+
     def find_open_pr(self, branch: str):
         q = urllib.parse.urlencode({"head": f"{self.owner}:{branch}", "state": "open"})
         prs = self._call("GET", f"/repos/{self.repo}/pulls?{q}")
@@ -63,8 +81,3 @@ class GitHub:
         return self._call("POST", f"/repos/{self.repo}/pulls",
                           {"head": head, "base": base, "title": title, "body": body,
                            "maintainer_can_modify": True})
-
-    def bot_identity(self, app_slug: str) -> str:
-        login = f"{app_slug}[bot]"
-        user = self._call("GET", f"/users/{urllib.parse.quote(login)}")
-        return f"{login} <{user['id']}+{login}@users.noreply.github.com>"

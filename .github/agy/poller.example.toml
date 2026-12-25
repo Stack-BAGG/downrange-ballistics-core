@@ -1,0 +1,24 @@
+# Copy to ~/.config/agy-poller/config.toml on the laptop.
+
+# Repos to watch. Each needs .github/agy/agy.toml on its default branch.
+repos = ["Stack-BAGG/downrange-ballistics-core"]
+
+# Only these logins can start a job with a /agy comment.
+allowed_users = ["bakerb15"]
+trigger = "/agy"
+
+# Clones, worktrees, state and logs live here.
+work_dir = "~/agy-poller"
+
+# Full paths are safest under launchd. install.sh fills these in.
+agy_bin = "agy"
+gh_bin = "gh"
+
+# Optional: a model slug from `agy models`. Empty uses the CLI default.
+model = ""
+
+# Wall-clock cap for one job, all agent turns and checks included.
+job_timeout_minutes = 45
+
+# Run agent commands in Antigravity's terminal sandbox.
+sandbox = true
