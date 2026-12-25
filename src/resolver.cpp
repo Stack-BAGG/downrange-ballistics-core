@@ -42,12 +42,27 @@ EffectiveShot resolve_shot(
     double v_sigma_moa = base_sigma * disp_mult;
     Provenance prov = Provenance::Nominal;
 
-    if (measured != nullptr && measured->enabled && measured->mean_mv_fps > 0.0) {
-        eff_mv_fps = measured->mean_mv_fps;
-        eff_sd_fps = std::max(0.0, measured->mv_sd_fps);
-        h_sigma_moa = std::max(0.0, measured->horizontal_sigma_moa);
-        v_sigma_moa = std::max(0.0, measured->vertical_sigma_moa);
-        prov = Provenance::Measured;
+    if (measured != nullptr && measured->enabled) {
+        bool applied = false;
+        if (measured->mean_mv_fps > 0.0) {
+            eff_mv_fps = measured->mean_mv_fps;
+            applied = true;
+        }
+        if (measured->mv_sd_fps > 0.0) {
+            eff_sd_fps = measured->mv_sd_fps;
+            applied = true;
+        }
+        if (measured->horizontal_sigma_moa > 0.0) {
+            h_sigma_moa = measured->horizontal_sigma_moa;
+            applied = true;
+        }
+        if (measured->vertical_sigma_moa > 0.0) {
+            v_sigma_moa = measured->vertical_sigma_moa;
+            applied = true;
+        }
+        if (applied) {
+            prov = Provenance::Measured;
+        }
     }
 
     const int pellets = std::max(1, ammo.pellet_count);

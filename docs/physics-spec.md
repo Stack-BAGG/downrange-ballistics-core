@@ -47,11 +47,13 @@ Given an ammo's published velocity `v_ref` from `test_barrel_in` (`L_ref`), loca
 v_eff = max(100 fps, v_ref + (L_eff - L_ref) × s_barrel + Δv_mod)
 ```
 
-If a `measured_range_test` pairing matches `(firearm, mods, ammo)`, its measured `mean_mv_fps` and `mv_sd_fps` override the nominal calculation directly.
+Total firearm mass is clamped to `≥ 0.15 kg`, combined `gas_recoil_multiplier` is clamped to `[0.1, 1.5]`, `dispersion_multiplier` multiplies whenever `> 0` without a clamp, and the last non-`Standard` `audio_tag` in the modification list wins. `sight_height_in` (and `override_sight_height_in`) is resolved onto `EffectiveShot.effective_sight_height_m` for downstream sightline solvers; `twist_rate_in` is currently stored as metadata.
+
+If a `MeasuredOverride` is enabled, each positive field (`mean_mv_fps`, `mv_sd_fps`, `horizontal_sigma_moa`, `vertical_sigma_moa`) overrides its nominal value independently and flips `provenance` to `Measured` whenever any field applies.
 
 ## 5. Free Recoil Impulse, Velocity & Energy
 
-Using standard SAAMI/NRA free-recoil mechanics with projectile mass `m_b`, muzzle velocity `v₀`, propellant charge mass `m_p`, effective gas-exit velocity `v_g` (default `1220 m/s` pistol/shotgun, `1430 m/s` rifle), total firearm mass `M_g` (including optic/suppressor/mod deltas), and brake/suppressor gas-recoil multiplier `η_gas` in `[0.15, 1.5]`:
+Using standard SAAMI/NRA free-recoil mechanics with projectile mass `m_b` (times `pellet_count`), muzzle velocity `v₀`, propellant charge mass `m_p`, effective gas-exit velocity `v_g` (default `1220 m/s` pistol/shotgun, `1430 m/s` rifle), total firearm mass `M_g` (including optic/suppressor/mod deltas, `≥ 0.15 kg`), and brake/suppressor gas-recoil multiplier `η_gas` in `[0.1, 1.5]`:
 
 ```text
 J        = (m_b × v₀) + (η_gas × m_p × v_g)     [N·s]
@@ -63,20 +65,32 @@ E_recoil = 0.5 × M_g × v_recoil² = J² / (2 M_g)  [J]
 
 - **Single projectile:** `base_dispersion_moa` (firearm) and `ammo_dispersion_moa` (ammunition) are defined as **sample-size-invariant 1-axis angular standard deviations (σ in MOA)**. Sample two independent standard normals `(z_x, z_y)` via deterministic seeded Box-Muller PRNG (`splitmix64`), scale by effective angular standard deviations `(σ_x, σ_y)` in radians (combining firearm base σ and ammo σ in quadrature: `σ_eff = m_mod × √(σ_gun² + σ_ammo²)`, or using measured `σ_x, σ_y` directly), and perturb the bore direction vector. For an isotropic 2D normal group:
   - Expected Mean Radius `≈ 1.253 × σ_eff`
+  - Expected 3-shot Extreme Spread `≈ 2.41 × σ_eff`
   - Expected 5-shot Extreme Spread `≈ 3.06 × σ_eff`
-  - Expected 10-shot Extreme Spread `≈ 3.74 × σ_eff`
+  - Expected 10-shot Extreme Spread `≈ 3.81 × σ_eff`
+  - Expected 20-shot Extreme Spread `≈ 4.45 × σ_eff`
   - Muzzle velocity is sampled from a normal distribution `N(v_eff, σ_v²)`.
-- **Multi-pellet shotgun load:** Sample each pellet's angular offset from a 2D Gaussian cone scaled by `pattern_spread_multiplier` so ~95% of pellets fall within the expected 40-yard pattern diameter.
+- **Multi-pellet shotgun load:** Each pellet draws an independent 2D Gaussian angular offset with 1-axis `σ_pellet = base_pattern_moa × pattern_spread_multiplier / 2`. For an isotropic 2D Gaussian, ~95% of pellets fall within a full pattern diameter of `≈ 2.45 × base_pattern_moa × pattern_spread_multiplier`.
 
-## 7. Simplified Game-Surface Interaction (Illustrative Poncelet Model)
+## 7. Simplified Game-Surface Interaction (Illustrative Poncelet-Inspired Model)
 
 For game engines, each surface material defines `{ hardness_j_per_cm2, thickness_cm, ricochet_max_grazing_deg, ricochet_speed_retention, exit_scatter_deg, drag_j_per_cm2_mps2 }`. On impact at speed `v` and grazing angle `θ_g` (angle between velocity vector and surface tangent):
-- If `θ_g ≤ θ_ricochet` and the surface is rigid (`hardness_j_per_cm2 >= 800`, e.g., steel/concrete/rock), deflect along the reflected vector with `ricochet_speed_retention`.
-- Otherwise compute Poncelet perforation work:
+- If `θ_g ≤ ricochet_max_grazing_deg` and `ricochet_speed_retention > 0` (no hardness gate; set either to `0` to disable ricochet), deflect along the reflected vector with `clamp(ricochet_speed_retention, 0.05, 0.95)`.
+- Otherwise compute simplified Poncelet-inspired perforation work:
 
 ```text
 E_req = (H + k_v × v²) × A_bullet × (t_eff / 5 cm)
-t_eff = t / max(0.15, sin(θ_g))
+t_eff = t / max(0.25, sin(θ_g))
 ```
 
-where `H` is static crush resistance (`hardness_j_per_cm2`) and `k_v × v²` captures velocity-squared hydrodynamic drag (`drag_j_per_cm2_mps2`, default `0` for linear materials). If kinetic energy `E_k > E_req`, the projectile exits on the far side with remaining kinetic energy `E_exit = E_k - E_req` and Gaussian exit deflection `exit_scatter_deg`. This model is illustrative for interactive simulations and is not a ballistic armor or backstop safety rating.
+where `H` is static crush resistance (`hardness_j_per_cm2`) and `k_v × v²` captures velocity-squared hydrodynamic drag (`drag_j_per_cm2_mps2`, default `0` for linear materials). If kinetic energy `E_k > E_req`, the projectile exits on the far side with remaining kinetic energy `E_exit = E_k - E_req` and 2D Gaussian exit deflection using 1-axis `σ_exit = 0.5 × exit_scatter_deg`. This model is illustrative for interactive simulations and is not a ballistic armor or backstop safety rating.
+
+## 8. What This Model Leaves Out
+
+Down Range v0.2 is a 3-DOF point-mass external ballistics solver. The following physical effects are intentionally **not modeled**:
+- **Gyroscopic spin drift & Magnus effect:** Rifles with right-hand twist drift slightly right at long range (roughly 2–8 inches at 600–1,000 yd depending on caliber and twist).
+- **Coriolis & Eötvös earth-rotation effects:** Latitude- and azimuth-dependent apparent deflection over long flights.
+- **Projectile yaw, nutation, aerodynamic jump, and twist stability (`S_g`):** Projectiles are treated as point masses aligned with relative airflow (`twist_rate_in` is stored as metadata only).
+- **Relative humidity (virtual temperature):** Air density uses dry-air ICAO `R_air = 287.05 J/(kg·K)`. Moist air is slightly less dense (typically `< 1%` density difference at moderate temperatures).
+- **Range-varying / layered wind & terrain updrafts:** `Environment.wind_mps` is a single spatially uniform 3D vector along the flight path.
+- **Sight-over-bore parallax in default bore launches:** `effective_sight_height_m` is resolved onto `EffectiveShot`, but callers must apply their own optic/bore offset if modeling close-range sightlines.

@@ -28,7 +28,7 @@ Firearm Profile  +  Modifications (optional)  +  Ammo Profile  +  Environment
 ## What's Included in v0.1
 
 - **Drag tables (`data/drag/`):** Public-domain standard `G1`, `G7`, and `GS` (smooth sphere) Mach-vs-CD tables.
-- **Starter catalog (`data/`):** 13 real-world starter loads (pistols, rifles, shotguns — matching the loads validated on `stackbagg.com/pillars/guns/bullet-flight`), 11 firearm physics profiles, 8 stackable physical modifications (barrel swaps, suppressors, muzzle brakes, optics/risers, shotgun chokes), and 4 atmosphere/wind presets.
+- **Starter catalog (`data/`):** 13 real-world starter loads (pistols, rifles, shotguns — matching the loads cross-checked on `stackbagg.com/pillars/guns/bullet-flight`), 12 firearm physics profiles, 8 stackable physical modifications (barrel swaps, suppressors, muzzle brakes, optics/risers, shotgun chokes), and 4 atmosphere/wind presets.
 - **C++17 + C ABI library (`include/`, `src/`):**
   - 3D point-mass **RK4** trajectory integrator with gravity, `G1`/`G7`/`GS` Mach-indexed drag, ICAO altitude/temperature/pressure atmosphere, and 3D wind vectors.
   - Barrel-length velocity scaling + **free-recoil** impulse, recoil velocity, and recoil energy (including propellant gas jet effect and suppressor/brake modifiers).

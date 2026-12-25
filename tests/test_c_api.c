@@ -22,6 +22,13 @@ int main(void) {
     assert(shot.muzzle_velocity_mps > 360.0);
     assert(shot.recoil.impulse_ns > 0.0);
 
+    // Partial measured override (speed-only) preserves nominal dispersion in C ABI too.
+    dr_measured_override mv_only = {1, 1195.0, 12.0, 0.0, 0.0};
+    dr_effective_shot shot_mv = dr_resolve_shot(&fw, &am, &sup, 1, &mv_only);
+    assert(shot_mv.provenance == DR_PROVENANCE_MEASURED);
+    assert(fabs(shot_mv.muzzle_velocity_mps / 0.3048 - 1195.0) < 1e-6);
+    assert(fabs(shot_mv.horizontal_sigma_moa - shot.horizontal_sigma_moa) < 1e-6);
+
     dr_vec3 pos = {0.0, 1.524, 0.0};
     dr_vec3 dir = {0.8386705679, 0.5446390350, 0.0};
     dr_projectile_state state = dr_init_projectile(&shot, pos, dir);
